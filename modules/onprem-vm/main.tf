@@ -132,11 +132,10 @@ resource "proxmox_virtual_environment_vm" "this" {
 }
 
 locals {
-  vm = proxmox_virtual_environment_vm.this
   # The agent lists addresses per interface; the LAN one is on the NIC that Proxmox gave our MAC.
   ip = one([
-    for i, mac in local.vm.mac_addresses : local.vm.ipv4_addresses[i][0]
-    if lower(mac) == lower(local.vm.network_device[0].mac_address)
+    for i, mac in proxmox_virtual_environment_vm.this.mac_addresses : proxmox_virtual_environment_vm.this.ipv4_addresses[i][0]
+    if lower(mac) == lower(proxmox_virtual_environment_vm.this.network_device[0].mac_address)
   ])
 }
 
