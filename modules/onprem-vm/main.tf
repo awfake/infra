@@ -1,8 +1,11 @@
 terraform {
   required_providers {
     proxmox = {
-      source = "bpg/proxmox"
+      source  = "bpg/proxmox"
       version = "0.125.1"
+    }
+    tls = {
+      source = "hashicorp/tls"
     }
   }
 }
@@ -16,10 +19,9 @@ variable "template" {
   }
 }
 
-# Written as a plain string literal in each server's main.tf: scripts/tofu-all.sh and CI read it
-# from there, to check IPs are unique and to reach the VM.
-variable "ip" {
-  type = string
+variable "name" {
+  description = "VM name and hostname. Must be unique on the hypervisor."
+  type        = string
 }
 
 variable "cores" {
@@ -37,19 +39,23 @@ variable "disk" {
 }
 
 locals {
-  # The server directory is the tofu root, so its name names the VM and the NixOS host.
-  name = basename(abspath(path.root))
   # Hardware settings must match the template: the provider does not inherit them on later
   # plans and would "fix" the VM back to its own defaults.
-  tpl = jsondecode(file("${path.module}/../../templates/${var.template}/template.json"))
+  tpl    = jsondecode(file("${path.module}/../../templates/${var.template}/template.json"))
+  subnet = cidrsubnet("${module.site.gateway}/${module.site.prefix}", 0, 0)
 }
 
 module "site" {
   source = "../onprem-hypervisor"
 }
 
+# Only this root's state holds the private key, so the VM trusts nothing but its own deploys.
+resource "tls_private_key" "deploy" {
+  algorithm = "ED25519"
+}
+
 resource "proxmox_virtual_environment_vm" "this" {
-  name      = local.name
+  name      = var.name
   node_name = module.site.node
   tags      = ["tofu", var.template]
   on_boot   = true
@@ -76,6 +82,11 @@ resource "proxmox_virtual_environment_vm" "this" {
 
   agent {
     enabled = true
+    # Docker's bridges also report addresses, so only wait for one on the LAN.
+    wait_for_ip {
+      ipv4  = true
+      cidrs = [local.subnet]
+    }
   }
 
   cpu {
@@ -105,26 +116,37 @@ resource "proxmox_virtual_environment_vm" "this" {
   initialization {
     datastore_id = module.site.datastore
     ip_config {
+      # The router keeps a lease per MAC, and the MAC stays the same for the life of the VM.
       ipv4 {
-        address = "${var.ip}/${module.site.prefix}"
-        gateway = module.site.gateway
+        address = "dhcp"
       }
     }
     dns {
       servers = module.site.dns
     }
+    user_account {
+      username = "root"
+      keys     = [trimspace(tls_private_key.deploy.public_key_openssh)]
+    }
   }
+}
 
-  lifecycle {
-    # CI deploys NixOS to every server that has a configuration.nix.
-    precondition {
-      condition     = fileexists("${path.root}/configuration.nix") == strcontains(var.template, "nixos")
-      error_message = "Servers on a NixOS template (name contains \"nixos\") need a configuration.nix. Other servers must not have one."
-    }
-    # Text check only, but it catches a template changed in main.tf and not in configuration.nix.
-    precondition {
-      condition     = !strcontains(var.template, "nixos") || strcontains(try(file("${path.root}/configuration.nix"), ""), "templates/${var.template}/base.nix")
-      error_message = "configuration.nix must import ../../templates/${var.template}/base.nix."
-    }
+locals {
+  vm = proxmox_virtual_environment_vm.this
+  # The agent lists addresses per interface; the LAN one is on the NIC that Proxmox gave our MAC.
+  ip = one([
+    for i, mac in local.vm.mac_addresses : local.vm.ipv4_addresses[i][0]
+    if lower(mac) == lower(local.vm.network_device[0].mac_address)
+  ])
+}
+
+# Same shape for every VM module, so composed-app does not care where the VM runs.
+output "connection" {
+  sensitive = true
+  value = {
+    type        = "ssh"
+    host        = local.ip
+    user        = "root"
+    private_key = tls_private_key.deploy.private_key_openssh
   }
 }

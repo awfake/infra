@@ -14,15 +14,7 @@ else
   destroy=(plan -destroy -input=false -lock=false)
 fi
 
-# Each server is its own tofu root, so tofu cannot see the IPs of other servers.
-dupes=$(sed -nE 's/^\s*ip\s*=\s*"([^"]+)".*/\1/p' servers/*/main.tf | sort | uniq -d)
-if [[ -n $dupes ]]; then
-  echo "::error::IP used by more than one server: ${dupes//$'\n'/, }"
-  exit 1
-fi
-
 # A deleted server takes its state file with it, so destroy it from a checkout of the old commit.
-# Destroys run first, so a new server can take a deleted server's IP in the same change.
 # --no-renames: main.tf files are near-identical, so git would pair a deleted server with an added one.
 removed=$(git diff --no-renames --name-only --diff-filter=D "$base" HEAD -- 'servers/*/main.tf' | xargs -rn1 dirname)
 if [[ -n $removed ]]; then

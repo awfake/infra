@@ -1,0 +1,84 @@
+# Builds an app's image and deploys it to one environment: a directory in the app's infra/ (dev, prod, ...).
+# Called from app repositories. "github" here is the calling repository.
+name: deploy-app
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: Directory in the app's infra/.
+        type: string
+        required: true
+      dockerfile:
+        type: string
+        default: docker/Dockerfile
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    # One deploy per environment at a time. The state is locked too, but queueing beats failing on the lock.
+    concurrency:
+      group: deploy-${{ github.repository }}-${{ inputs.environment }}
+      cancel-in-progress: false
+    env:
+      DIR: infra/${{ inputs.environment }}
+      DOCKERFILE: ${{ inputs.dockerfile }}
+      # The image name in the app's compose.yml must match.
+      IMAGE: ghcr.io/${{ github.repository }}:latest
+      STATE: apps/${{ github.event.repository.name }}/${{ inputs.environment }}.json
+      TOFU_STATE_PASSPHRASE: ${{ secrets.TOFU_STATE_PASSPHRASE }}
+      PROXMOX_VE_ENDPOINT: ${{ vars.PROXMOX_VE_ENDPOINT }}
+      PROXMOX_VE_API_TOKEN: ${{ secrets.PROXMOX_VE_API_TOKEN }}
+      PROXMOX_VE_INSECURE: ${{ vars.PROXMOX_VE_INSECURE }}
+      STATE_REPO: ${{ vars.STATE_REPO }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # composed-app gives this login to the VM for the pull. The token expires when the job ends.
+      - name: Build and push image
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker build -f "$DOCKERFILE" -t "$IMAGE" .
+          docker push "$IMAGE"
+
+      # The infra repo has the shared actions and scripts. Its modules are fetched over SSH by tofu init.
+      - uses: actions/checkout@v7
+        with:
+          repository: awfake/infra
+          ssh-key: ${{ secrets.INFRA_REPO_SSH_KEY }}
+          path: .infra
+
+      - name: Check environment
+        run: test -f "$DIR/main.tf" || { echo "::error::$DIR/main.tf does not exist"; exit 1; }
+
+      - uses: ./.infra/.github/actions/netbird
+        with:
+          setup-key: ${{ secrets.NETBIRD_SETUP_KEY }}
+          management-url: ${{ vars.NETBIRD_MANAGEMENT_URL }}
+
+      - uses: ./.infra/.github/actions/tofu-setup
+        with:
+          state-repo-ssh-key: ${{ secrets.STATE_REPO_SSH_KEY }}
+
+      - name: Set up access to infra modules
+        env:
+          KEY: ${{ secrets.INFRA_REPO_SSH_KEY }}
+        run: install -m 600 -D /dev/stdin ~/.ssh/id_ed25519 <<< "$KEY"
+
+      - name: Plan
+        run: .infra/scripts/tofu.sh "$DIR" plan -input=false -out=tfplan
+
+      # Replacing the VM wipes its disk and every other project on it.
+      - name: Check that the VM stays
+        run: |
+          replaced=$(.infra/scripts/tofu.sh "$DIR" show -json tfplan | jq -r '.resource_changes[]
+            | select(.type == "proxmox_virtual_environment_vm" and (.change.actions | index("delete"))) | .address')
+          if [[ -n $replaced ]]; then
+            echo "::error::The plan replaces the VM ($replaced). Apply it by hand if this is intended."
+            exit 1
+          fi
+
+      - name: Apply
+        run: .infra/scripts/tofu.sh "$DIR" apply -input=false tfplan

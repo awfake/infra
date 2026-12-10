@@ -19,6 +19,12 @@ PROXMOX_VE_API_TOKEN
 PROXMOX_VE_INSECURE = true
 
 # DEPLOY_SSH_KEY
+
+# Private half of a read-only deploy key on this repo. App repos use it to fetch modules and scripts.
+INFRA_REPO_SSH_KEY
 ```
 
-2. Run the `nixos-template` action to build a base image for NixOS-powered VMs.
+2. Add SSH key to the state repo (Settings -> Deploy keys).
+3. Let app repositories call `deploy-app` (Settings -> Actions -> General -> Access: "Accessible from
+   repositories in the organization").
+4. Run the `nixos-template` action to build a base image for NixOS-powered VMs.

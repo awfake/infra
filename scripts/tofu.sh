@@ -33,9 +33,10 @@ plan {
   enforced = true
 }"
 
-# State lives in $STATE_REPO as servers/<name>.json or templates/<name>.json. terraform-backend-git
-# serves it to tofu as an HTTP backend and locks it with a branch in that repo.
-state="$(basename "$(dirname "$dir")")/$(basename "$dir").json"
+# State lives in $STATE_REPO as servers/<name>.json or templates/<name>.json, or as $STATE for roots
+# outside this repo. terraform-backend-git serves it to tofu as an HTTP backend and locks it with a
+# branch in that repo.
+state=${STATE:-"$(basename "$(dirname "$dir")")/$(basename "$dir").json"}
 tf() {
   terraform-backend-git git --dir "$dir" --repository "$STATE_REPO" --ref main --state "$state" \
     terraform --tf tofu "$@"
