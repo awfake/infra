@@ -1,0 +1,7 @@
+{
+  "id": 9001,
+  "disk": "scsi0",
+  "type": "win11",
+  "bios": "ovmf",
+  "machine": "q35"
+}

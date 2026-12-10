@@ -1,0 +1,7 @@
+{
+  "id": 9000,
+  "disk": "virtio0",
+  "type": "l26",
+  "bios": "seabios",
+  "machine": "pc"
+}

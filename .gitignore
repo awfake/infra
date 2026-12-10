@@ -1,0 +1,8 @@
+.DS_Store
+.terraform/
+.terraform.lock.hcl
+*.tfstate.backup
+tfplan
+result
+git_http_backend.auto.tf
+*.tfstate

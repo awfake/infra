@@ -1,0 +1,24 @@
+name: netbird
+description: Join NetBird network.
+
+inputs:
+  setup-key:
+    required: true
+  management-url:
+    description: Only for self-hosted NetBird.
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Join NetBird
+      shell: bash
+      env:
+        NETBIRD_SETUP_KEY: ${{ inputs.setup-key }}
+        NETBIRD_MANAGEMENT_URL: ${{ inputs.management-url }}
+      run: |
+        curl -fsSL https://pkgs.netbird.io/install.sh | sh
+        sudo netbird up --setup-key "$NETBIRD_SETUP_KEY" --hostname "gh-$GITHUB_RUN_ID" \
+          ${NETBIRD_MANAGEMENT_URL:+--management-url "$NETBIRD_MANAGEMENT_URL"}
+        netbird status
