@@ -128,9 +128,6 @@ jobs:
         with:
           state-repo-ssh-key: ${{ secrets.STATE_REPO_SSH_KEY }}
 
-      # modules/nixos evaluates and builds each VM's system, and switches the VM to it as root.
-      - uses: cachix/install-nix-action@v32
-
       - name: Set up root access to the VMs
         env:
           KEY: ${{ secrets.ROOT_SSH_KEY }}
@@ -138,7 +135,10 @@ jobs:
 
       - uses: ./.github/actions/netbird/wait
 
+      # Uses the NixOS system each VM already runs: NixOS changes are applied by the infra workflow.
       - name: Apply
+        env:
+          NIXOS_SKIP_EVAL: 1
         run: scripts/tofu-all.sh apply HEAD "$SERVER"
 
       - name: Record the deploy

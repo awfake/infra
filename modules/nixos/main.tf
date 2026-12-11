@@ -33,11 +33,13 @@ locals {
 # Evaluation gives the system's store path without building it, so a plan shows which VMs get a new
 # system.
 data "external" "system" {
-  program = [
-    "nix", "--extra-experimental-features", "nix-command flakes",
-    "eval", "--json", "${local.flake}#lib", "--apply",
-    "lib: let t = (lib.serverSystem \"${var.vm.template}\" \"${local.server}\").config.system.build.toplevel; in { path = t.outPath; drv = t.drvPath; }",
-  ]
+  program = ["${path.module}/system.sh"]
+  query = {
+    flake    = local.flake
+    template = var.vm.template
+    server   = local.server
+    host     = nonsensitive(var.vm.connection.host)
+  }
 
   lifecycle {
     precondition {
