@@ -63,22 +63,25 @@ locals {
 }
 
 # Kept apart from the deploy below: a destroy provisioner there would stop the project on every deploy.
+# Not in input: terraform_data copies input to output, which tofu prints without hiding the key.
 resource "terraform_data" "project" {
   count = local.deployed ? 1 : 0
 
-  input = {
+  triggers_replace = {
     connection = var.host
-    down       = "${local.compose} down"
+    # By project name only: with the tag or port in it, every deploy would replace this and stop
+    # the app first.
+    down = "${local.docker} compose -p ${var.name} down"
   }
 
   provisioner "remote-exec" {
     when   = destroy
-    inline = [self.input.down]
+    inline = [self.triggers_replace.down]
     connection {
-      type        = self.input.connection.type
-      host        = self.input.connection.host
-      user        = self.input.connection.user
-      private_key = self.input.connection.private_key
+      type        = self.triggers_replace.connection.type
+      host        = self.triggers_replace.connection.host
+      user        = self.triggers_replace.connection.user
+      private_key = self.triggers_replace.connection.private_key
     }
   }
 }
