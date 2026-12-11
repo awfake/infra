@@ -68,8 +68,9 @@ jobs:
           repositories: infra
 
       # The OIDC token proves to infra which repo, commit and branch this run is. Its audience must
-      # match infra's scripts/check-deploy-token.py.
-      - name: Start the deploy
+      # match infra's scripts/check-deploy-token.py. Waits for infra, so this run fails if the deploy
+      # does. The app token lasts an hour, so a deploy that takes longer fails here too.
+      - name: Deploy
         env:
           GH_TOKEN: ${{ steps.trigger.outputs.token }}
           ENVIRONMENT: ${{ inputs.environment }}
@@ -79,7 +80,14 @@ jobs:
         run: |
           token=$(curl -fsSL -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
             "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=infra-deploy" | jq -r .value)
-          gh workflow run deploy.yml -R "$GITHUB_REPOSITORY_OWNER/infra" \
-            -f repo="$REPO" -f environment="$ENVIRONMENT" -f slot="$SLOT" -f compose="$COMPOSE" \
-            -f ref="$GITHUB_SHA" -f token="$token"
-          echo "::notice::Deploy started: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY_OWNER/infra/actions/workflows/deploy.yml"
+
+          run_id=$(
+            jq -n --arg repo "$REPO" --arg environment "$ENVIRONMENT" --arg slot "$SLOT" \
+              --arg compose "$COMPOSE" --arg ref "$GITHUB_SHA" --arg token "$token" \
+              '{ref: "main", inputs: {$repo, $environment, $slot, $compose, $ref, $token}}' |
+              gh api -X POST "repos/$GITHUB_REPOSITORY_OWNER/infra/actions/workflows/deploy.yml/dispatches" \
+                --input - --jq .workflow_run_id
+          )
+          echo "::notice::Deploy: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY_OWNER/infra/actions/runs/$run_id"
+
+          gh run watch "$run_id" -R "$GITHUB_REPOSITORY_OWNER/infra" --exit-status --interval 10
