@@ -85,7 +85,7 @@ fi
 
 # Built here, so the small VMs never build anything themselves.
 nix --extra-experimental-features nix-command build --no-link "$DRV^*"
-nix --extra-experimental-features nix-command copy --to "ssh-ng://root@$HOST" "$SYSTEM"
+nix --extra-experimental-features nix-command copy --no-check-sigs --to "ssh-ng://root@$HOST" "$SYSTEM"
 
 rc=0
 vm bash -s -- "$SYSTEM" <"$(dirname "$0")/switch-vm.sh" || rc=$?
