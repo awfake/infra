@@ -12,7 +12,7 @@ module "nixos" {
   vm     = module.vm
 }
 
-module "deploy" {
+module "deploy-devs" {
   source      = "../../modules/deploy-environment"
   repo        = "ri-www"
   environment = "dev"
@@ -20,7 +20,7 @@ module "deploy" {
   host        = module.nixos.connection
 }
 
-module "deploy" {
+module "deploy-staging" {
   source      = "../../modules/deploy-environment"
   repo        = "ri-www"
   environment = "staging"
