@@ -89,10 +89,11 @@ jobs:
       # Pushes the deploy commit to main.
       contents: write
       packages: read
-    # One server at a time: deploys to its slots share its state.
+    # Same queue as the infra workflow, so deploys and infra applies never run at the same time.
+    # Without queue: max, GitHub cancels a waiting run when another one joins the group.
     concurrency:
-      group: deploy-${{ inputs.repo }}-${{ inputs.environment }}
-      cancel-in-progress: false
+      group: infra
+      queue: max
     steps:
       - uses: actions/checkout@v7
 

@@ -10,9 +10,11 @@ on:
         type: boolean
         default: false
 
+# Applies share one queue with deploys and template builds, so they never run at the same time.
+# Without queue: max, GitHub cancels a waiting run when another one joins the group.
 concurrency:
   group: ${{ github.event_name == 'pull_request' && format('infra-pr-{0}', github.event.number) || 'infra' }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  queue: max
 
 permissions:
   contents: read

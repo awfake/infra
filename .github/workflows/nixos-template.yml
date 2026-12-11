@@ -9,9 +9,10 @@ on:
         default: nixos-onprem
 
 # Same queue as the infra workflow: the state is locked, but queueing runs beats failing them on the lock.
+# Without queue: max, GitHub cancels a waiting run when another one joins the group.
 concurrency:
   group: infra
-  cancel-in-progress: false
+  queue: max
 
 permissions:
   contents: read

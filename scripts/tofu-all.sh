@@ -10,7 +10,7 @@ base=$2
 shift 2
 dirs=("$@")
 [[ ${#dirs[@]} -gt 0 ]] || dirs=(servers/*/)
-# Deploys and infra runs can overlap on one server, so applies wait for the state lock.
+# CI queues its runs, but a local run can still overlap one, so applies wait for the state lock.
 if [[ $action == apply ]]; then
   plan=(plan -input=false -lock-timeout=15m -out=tfplan)
   destroy=(destroy -auto-approve -input=false -lock-timeout=15m)
