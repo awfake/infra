@@ -25,10 +25,10 @@ SPACES_SECRET_ACCESS_KEY
 # Private half of templates/nixos/root-key.pub: root on every NixOS VM.
 ROOT_SSH_KEY
 
-# Org-level, visible to app repos: GitHub App "deploy-trigger", installed on this repo only
-# (actions: write).
-DEPLOY_TRIGGER_APP_ID       # variable
-DEPLOY_TRIGGER_PRIVATE_KEY
+# GitHub App "deploy-access", installed on the app repos (administration: write, environments:
+# write). Tofu writes each server's address and deploy key to its app repo's GitHub environment.
+DEPLOY_ACCESS_APP_ID        # variable
+DEPLOY_ACCESS_PRIVATE_KEY
 ```
 
 2. Add SSH key to the state repo (Settings -> Deploy keys).
@@ -36,18 +36,18 @@ DEPLOY_TRIGGER_PRIVATE_KEY
    `templates/nixos/root-key.pub`.
 4. Let app repositories call `deploy-app` (Settings -> Actions -> General -> Access: "Accessible from
    repositories in the organization").
-5. In each app's package settings, give this repo read access (Manage Actions access): deploys read
-   the app's compose files, and servers pull its images, with this repo's token.
-6. If `main` is protected, let GitHub Actions push to it: the deploy workflow commits what runs in
-   each slot to `servers/<server>/deploys.json` with its own token.
-7. NetBird: let CI's group reach the on-prem LAN.
-8. Run the `nixos-template` action to build a base image for NixOS-powered VMs.
+5. NetBird: let CI's group reach the on-prem LAN.
+6. Run the `nixos-template` action to build a base image for NixOS-powered VMs.
 
 ## Adding an app
 
-1. Create `servers/<app>-<environment>/` with `main.tf` and `configuration.nix` (copy them), and
-   `slots.json`: the fixed slots on the server, each a compose project with its own host port:
-   `{ "<slot>": { "repo": "<org>/<app>", "port": 8080 } }`.
-2. In the app repo: `infra/<compose>/compose.yml` for each variant (dev, staging, prod, ...), with
-   `image: ghcr.io/<org>/<app>:${IMAGE_TAG}` and `ports: ["${PORT}:<container port>"]`, and a
-   workflow that calls `deploy-app` (see ri-www). A deploy puts one variant into one slot.
+1. Create `servers/<app>-<environment>/` with `main.tf` and `configuration.nix` (copy them). In
+   `main.tf`, the `deploy` module names the app repo and its GitHub environment (dev, prod, ...);
+   `protected = true` lets only protected branches deploy there.
+2. Run the `infra` action. It creates the VM and gives the app repo's environment `DEPLOY_TARGET` and
+   `DEPLOY_SSH_KEY`.
+3. For an on-prem server: give the app repo (or the environment) the secret `NETBIRD_SETUP_KEY` and
+   the variable `NETBIRD_MANAGEMENT_URL`. Use a setup key whose group reaches only this app's VMs.
+4. In the app repo: `infra/<compose>/compose.yml` for each variant (dev, staging, prod, ...), with
+   `image: ghcr.io/<org>/<app>:${IMAGE_TAG}`, and a workflow that calls `deploy-app` (see ri-www).
+   A deploy puts one variant into one slot, a compose project on the server.

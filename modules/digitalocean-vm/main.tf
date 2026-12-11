@@ -100,7 +100,6 @@ output "connection" {
   value = {
     # Changes when the VM is replaced, so apps get deployed to the new one.
     id          = digitalocean_droplet.this.id
-    type        = "ssh"
     host        = digitalocean_droplet.this.ipv4_address
     user        = "deploy"
     private_key = tls_private_key.deploy.private_key_openssh

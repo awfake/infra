@@ -143,7 +143,7 @@ locals {
   ])
 }
 
-# Same outputs for every VM module, so composed-app and the NixOS update don't care where the VM runs.
+# Same outputs for every VM module, so the NixOS update and app deploys don't care where the VM runs.
 output "template" {
   value = var.template
 }
@@ -153,7 +153,6 @@ output "connection" {
   value = {
     # Changes when the VM is replaced, so apps get deployed to the new one.
     id          = proxmox_virtual_environment_vm.this.id
-    type        = "ssh"
     host        = local.ip
     user        = "deploy"
     private_key = tls_private_key.deploy.private_key_openssh

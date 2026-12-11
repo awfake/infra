@@ -8,12 +8,6 @@
 
 set -euo pipefail
 
-# From system.sh under NIXOS_SKIP_EVAL: the VM already runs $SYSTEM, it just differs from the state,
-# e.g. after a rollback.
-if [[ -z $DRV ]]; then
-  exit 0
-fi
-
 # Exit codes of switch-vm.sh.
 SWITCHED=0
 REBOOTING=100

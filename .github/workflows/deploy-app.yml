@@ -1,41 +1,41 @@
-# Builds an app's image from the commit the workflow runs on, then asks infra to deploy that commit
-# into one slot of a server (infra's deploy workflow). Called from app repositories: "github" here is
-# the calling repository.
+# Builds an app's image from the commit the workflow runs on, and deploys it to one of the app's
+# servers over SSH. Called from app repositories: "github", "vars" and "secrets" here are the calling
+# repository's.
+#
+# Infra gives the server's address and key to the app repo's GitHub environment (DEPLOY_TARGET,
+# DEPLOY_SSH_KEY, see modules/deploy-environment). GitHub records each deploy in that environment.
 name: deploy-app
 
 on:
   workflow_call:
     inputs:
       environment:
-        description: dev, prod, ... The server is infra's servers/<repo>-<environment>.
-        type: string
-        required: true
-      slot:
-        description: Slot on the server, from its slots.json in infra.
+        description: dev, prod, ... The GitHub environment of the server, from its main.tf in infra.
         type: string
         required: true
       compose:
         description: dev, staging, prod, ... Deploys infra/<compose>/compose.yml from this repo.
         type: string
         required: true
+      slot:
+        description: Compose project name on the server. Slots run side by side. Default is the repo's name.
+        type: string
+        default: ""
       dockerfile:
         type: string
         default: docker/Dockerfile
 
 jobs:
-  deploy:
+  # A job of its own: the deploy job waits for the environment's approval, if it has one, and its
+  # token, which the server gets, cannot push images.
+  build:
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
-      id-token: write
     env:
-      # The commit tag never moves, so infra records exactly what runs where.
-      # The app's compose.yml uses it as ${IMAGE_TAG}.
+      # The commit tag never moves. The app's compose.yml uses it as ${IMAGE_TAG}.
       IMAGE: ghcr.io/${{ github.repository }}:${{ github.sha }}
-      # Infra reads the compose file from here: unlike the repo, the registry is readable by infra's
-      # own token. A tag in the same package, which infra can already read.
-      COMPOSE_FILES: ghcr.io/${{ github.repository }}:${{ github.sha }}-compose
       DOCKERFILE: ${{ inputs.dockerfile }}
     steps:
       - uses: actions/checkout@v7
@@ -52,52 +52,84 @@ jobs:
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
           docker push "$IMAGE"
 
-      - uses: oras-project/setup-oras@v1
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    # One deploy to a slot at a time.
+    concurrency:
+      group: deploy-${{ inputs.environment }}-${{ inputs.slot || github.event.repository.name }}
+    permissions:
+      contents: read
+      packages: read
+    env:
+      SLOT: ${{ inputs.slot || github.event.repository.name }}
+      COMPOSE: ${{ inputs.compose }}
+      TARGET: ${{ vars.DEPLOY_TARGET }}
+      # Only servers on the on-prem LAN need NetBird. "secrets" cannot be used in a step's "if".
+      NETBIRD_SETUP_KEY: ${{ secrets.NETBIRD_SETUP_KEY }}
+    steps:
+      - uses: actions/checkout@v7
 
-      # All of infra/, so any compose file of this commit can be deployed.
-      - name: Push compose files
-        run: oras push "$COMPOSE_FILES" --artifact-type application/vnd.compose-files infra
-
-      # This app can only start infra's workflows; it cannot change infra or read its secrets.
-      - uses: actions/create-github-app-token@v2
-        id: trigger
+      # Not ./.github/actions: in a called workflow, that is the app repository.
+      - uses: awfake/infra/.github/actions/netbird@main
+        if: env.NETBIRD_SETUP_KEY != ''
         with:
-          app-id: ${{ vars.DEPLOY_TRIGGER_APP_ID }}
-          private-key: ${{ secrets.DEPLOY_TRIGGER_PRIVATE_KEY }}
-          owner: ${{ github.repository_owner }}
-          repositories: infra
+          setup-key: ${{ secrets.NETBIRD_SETUP_KEY }}
+          management-url: ${{ vars.NETBIRD_MANAGEMENT_URL }}
 
-      # The OIDC token proves to infra which repo, commit and branch this run is. Its audience must
-      # match infra's scripts/check-deploy-token.py. Waits for infra, so this run fails if the deploy
-      # does. The app token lasts an hour, so a deploy that takes longer fails here too.
+      - name: Check request
+        run: |
+          fail() {
+            echo "::error::$1"
+            exit 1
+          }
+
+          # These become paths and the compose project name.
+          name='^[a-z0-9][a-z0-9_-]*$'
+          [[ $SLOT =~ $name ]] || fail "slot may only have a-z, 0-9, _ and -."
+          [[ $COMPOSE =~ $name ]] || fail "compose may only have a-z, 0-9, _ and -."
+          [[ -f infra/$COMPOSE/compose.yml ]] || fail "infra/$COMPOSE/compose.yml does not exist."
+          [[ -n $TARGET ]] ||
+            fail "This environment has no DEPLOY_TARGET: add the server to infra and run its workflow."
+
+      - uses: awfake/infra/.github/actions/netbird/wait@main
+        if: env.NETBIRD_SETUP_KEY != ''
+
       - name: Deploy
         env:
-          GH_TOKEN: ${{ steps.trigger.outputs.token }}
-          ENVIRONMENT: ${{ inputs.environment }}
-          SLOT: ${{ inputs.slot }}
-          COMPOSE: ${{ inputs.compose }}
-          REPO: ${{ github.event.repository.name }}
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          token=$(curl -fsSL -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=infra-deploy" | jq -r .value)
+          install -m 600 -D /dev/stdin ~/.ssh/deploy <<<"$KEY"
+          # The host key changes whenever a VM is replaced, and runners keep no known_hosts anyway.
+          ssh=(-i ~/.ssh/deploy -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
+            -o LogLevel=ERROR -o ConnectTimeout=10)
 
-          run_id=$(
-            jq -n --arg repo "$REPO" --arg environment "$ENVIRONMENT" --arg slot "$SLOT" \
-              --arg compose "$COMPOSE" --arg ref "$GITHUB_SHA" --arg token "$token" \
-              '{ref: "main", inputs: {$repo, $environment, $slot, $compose, $ref, $token}, return_run_details: true}' |
-              gh api -X POST "repos/$GITHUB_REPOSITORY_OWNER/infra/actions/workflows/deploy.yml/dispatches" \
-                --input - --jq .workflow_run_id
-          )
-          if [[ -z $run_id ]]; then
-            echo "::error::GitHub did not return the deploy's run ID."
-            exit 1
-          fi
-          echo "::notice::Deploy started, its log follows when it ends: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY_OWNER/infra/actions/runs/$run_id"
+          # The VM pulls with this job's login, which can only read this repo's packages. The user's
+          # runtime directory is in memory, and the script below deletes the login after the pull.
+          auth_dir="/run/user/\$(id -u)/deploy-auth/$SLOT"
+          auth=$(printf '%s' "$GITHUB_ACTOR:$TOKEN" | base64 -w0)
+          ssh "${ssh[@]}" "$TARGET" \
+            "mkdir -p compose/$SLOT && mkdir -p -m 700 $auth_dir && cat >$auth_dir/config.json" \
+            <<<"{\"auths\":{\"ghcr.io\":{\"auth\":\"$auth\"}}}"
 
-          # Developers may not have access to infra, so its log is shown here. The watch itself prints
-          # the run's status over and over.
-          rc=0
-          gh run watch "$run_id" -R "$GITHUB_REPOSITORY_OWNER/infra" --exit-status --interval 10 \
-            >/dev/null || rc=$?
-          gh run view "$run_id" -R "$GITHUB_REPOSITORY_OWNER/infra" --log
-          exit "$rc"
+          scp "${ssh[@]}" "infra/$COMPOSE/compose.yml" "$TARGET:compose/$SLOT/compose.yml"
+
+          ssh "${ssh[@]}" "$TARGET" bash -s -- "$SLOT" "$GITHUB_SHA" <<'EOF'
+          set -euo pipefail
+          slot=$1
+          tag=$2
+
+          # The user runs its own rootless Docker; non-login SSH sessions don't get DOCKER_HOST set.
+          export DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock
+          export DOCKER_CONFIG=/run/user/$(id -u)/deploy-auth/$slot
+          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+
+          # </dev/null: bash reads this script from stdin, and docker must not read the rest of it.
+          # Restarts after the deploy use the images already pulled, so they need no login.
+          IMAGE_TAG=$tag docker compose -p "$slot" -f "compose/$slot/compose.yml" \
+            up -d --remove-orphans </dev/null
+          # Images of earlier deploys: rootless Docker has no automatic cleanup.
+          docker image prune -af </dev/null
+          EOF

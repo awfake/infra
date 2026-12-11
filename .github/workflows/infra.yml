@@ -18,8 +18,6 @@ concurrency:
 
 permissions:
   contents: read
-  # Redeploys (e.g. to a replaced VM) pull app images and compose files with this job's token.
-  packages: read
 
 env:
   TOFU_STATE_PASSPHRASE: ${{ secrets.TOFU_STATE_PASSPHRASE }}
@@ -56,11 +54,13 @@ jobs:
           KEY: ${{ secrets.ROOT_SSH_KEY }}
         run: install -m 600 -D /dev/stdin ~/.ssh/id_ed25519 <<< "$KEY"
 
-      # composed-app pulls the apps' compose files with it.
-      - uses: oras-project/setup-oras@v1
-
-      - name: Log in to the registry
-        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      # modules/deploy-environment writes each server's address and deploy key to its app repo.
+      - uses: actions/create-github-app-token@v2
+        id: app-repos
+        with:
+          app-id: ${{ vars.DEPLOY_ACCESS_APP_ID }}
+          private-key: ${{ secrets.DEPLOY_ACCESS_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
 
       - uses: ./.github/actions/netbird/wait
 
@@ -70,5 +70,8 @@ jobs:
           # On a manual run nothing was deleted, so the base is the current commit.
           BASE: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
           ALLOW_REPLACE: ${{ inputs.allow_replace }}
+          # For the github provider.
+          GITHUB_TOKEN: ${{ steps.app-repos.outputs.token }}
+          GITHUB_OWNER: ${{ github.repository_owner }}
         run: scripts/tofu-all.sh "$ACTION" "$BASE"
 

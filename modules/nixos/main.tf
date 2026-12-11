@@ -1,6 +1,6 @@
-# Switches a NixOS VM to its template plus the server's configuration.nix. Images hold only the bare
-# system, so one image per provider serves every server. Runs again whenever the system changes, so
-# tofu keeps every VM on the current configuration.
+# Switches a NixOS VM to its server's system: the flake's nixosConfigurations.<server>, from the
+# server's configuration.nix. Images hold only the bare system, so one image per provider serves every
+# server. Runs again whenever the system changes, so tofu keeps every VM on the current configuration.
 
 terraform {
   required_providers {
@@ -16,7 +16,6 @@ variable "vm" {
     template = string
     connection = object({
       id          = string
-      type        = string
       host        = string
       user        = string
       private_key = string
@@ -35,16 +34,15 @@ locals {
 data "external" "system" {
   program = ["${path.module}/system.sh"]
   query = {
-    flake    = local.flake
-    template = var.vm.template
-    server   = local.server
-    host     = nonsensitive(var.vm.connection.host)
+    flake  = local.flake
+    server = local.server
   }
 
   lifecycle {
+    # The VM's image and its system must be for the same provider.
     precondition {
-      condition     = fileexists("${path.root}/configuration.nix")
-      error_message = "A server on a NixOS template needs a configuration.nix."
+      condition     = strcontains(file("${path.root}/configuration.nix"), "templates/${var.vm.template}/configuration.nix")
+      error_message = "The server's configuration.nix must import templates/${var.vm.template}/configuration.nix."
     }
   }
 }

@@ -1,4 +1,4 @@
-# A host for Docker Compose apps (modules/composed-app).
+# A host for Docker Compose apps (deploy-app.yml).
 { pkgs, ... }:
 {
   imports = [ ./bare.nix ];

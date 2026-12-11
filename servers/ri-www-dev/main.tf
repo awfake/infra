@@ -12,11 +12,9 @@ module "nixos" {
   vm     = module.vm
 }
 
-module "app" {
-  source   = "../../modules/composed-app"
-  for_each = jsondecode(file("${path.module}/slots.json"))
-  name     = each.key
-  repo     = each.value.repo
-  port     = each.value.port
-  host     = module.nixos.connection
+module "deploy" {
+  source      = "../../modules/deploy-environment"
+  repo        = "ri-www"
+  environment = "dev"
+  host        = module.nixos.connection
 }
