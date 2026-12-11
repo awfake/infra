@@ -74,14 +74,15 @@ resource "terraform_data" "project" {
     down = "${local.docker} compose -p ${var.name} down"
   }
 
+  # Falls back to input for resources created before the connection moved out of it.
   provisioner "remote-exec" {
     when   = destroy
-    inline = [self.triggers_replace.down]
+    inline = [try(self.triggers_replace.down, self.input.down)]
     connection {
-      type        = self.triggers_replace.connection.type
-      host        = self.triggers_replace.connection.host
-      user        = self.triggers_replace.connection.user
-      private_key = self.triggers_replace.connection.private_key
+      type        = try(self.triggers_replace.connection.type, self.input.connection.type)
+      host        = try(self.triggers_replace.connection.host, self.input.connection.host)
+      user        = try(self.triggers_replace.connection.user, self.input.connection.user)
+      private_key = try(self.triggers_replace.connection.private_key, self.input.connection.private_key)
     }
   }
 }
