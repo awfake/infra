@@ -42,6 +42,7 @@ locals {
   # Hardware settings must match the template: the provider does not inherit them on later
   # plans and would "fix" the VM back to its own defaults.
   tpl    = jsondecode(file("${path.module}/../../templates/${var.template}/template.json"))
+  nixos  = fileexists("${path.module}/../../templates/${var.template}/configuration.nix")
   subnet = cidrsubnet("${module.site.gateway}/${module.site.prefix}", 0, 0)
 }
 
@@ -49,7 +50,7 @@ module "site" {
   source = "../onprem-hypervisor"
 }
 
-# Only this root's state holds the private key, so the VM trusts nothing but its own deploys.
+# Only this server's state holds the private key, so the VM trusts nothing but its own deploys.
 resource "tls_private_key" "deploy" {
   algorithm = "ED25519"
 }
@@ -124,9 +125,12 @@ resource "proxmox_virtual_environment_vm" "this" {
     dns {
       servers = module.site.dns
     }
-    user_account {
-      username = "root"
-      keys     = [trimspace(tls_private_key.deploy.public_key_openssh)]
+    dynamic "user_account" {
+      for_each = local.nixos ? [1] : []
+      content {
+        username = "deploy"
+        keys     = [trimspace(tls_private_key.deploy.public_key_openssh)]
+      }
     }
   }
 }
@@ -139,13 +143,19 @@ locals {
   ])
 }
 
-# Same shape for every VM module, so composed-app does not care where the VM runs.
+# Same outputs for every VM module, so composed-app and the NixOS update don't care where the VM runs.
+output "template" {
+  value = var.template
+}
+
 output "connection" {
   sensitive = true
   value = {
+    # Changes when the VM is replaced, so apps get deployed to the new one.
+    id          = proxmox_virtual_environment_vm.this.id
     type        = "ssh"
     host        = local.ip
-    user        = "root"
+    user        = "deploy"
     private_key = tls_private_key.deploy.private_key_openssh
   }
 }

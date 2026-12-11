@@ -1,0 +1,67 @@
+# Plans every server on pull requests. On main, applies them, which also switches NixOS VMs to their
+# current configuration.
+name: infra
+
+on:
+  workflow_dispatch:
+    inputs:
+      allow_replace:
+        description: Let the apply replace VMs. Replacing a VM wipes its disk.
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('infra-pr-{0}', github.event.number) || 'infra' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+  # Redeploys (e.g. to a replaced VM) pull app images with this job's token.
+  packages: read
+
+env:
+  TOFU_STATE_PASSPHRASE: ${{ secrets.TOFU_STATE_PASSPHRASE }}
+  STATE_REPO: ${{ vars.STATE_REPO }}
+  PROXMOX_VE_ENDPOINT: ${{ vars.PROXMOX_VE_ENDPOINT }}
+  PROXMOX_VE_API_TOKEN: ${{ secrets.PROXMOX_VE_API_TOKEN }}
+  PROXMOX_VE_INSECURE: ${{ vars.PROXMOX_VE_INSECURE }}
+  DIGITALOCEAN_TOKEN: ${{ secrets.DIGITALOCEAN_TOKEN }}
+
+jobs:
+  tofu:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # tofu-all.sh compares with the base commit to find deleted servers.
+          fetch-depth: 0
+
+      - uses: ./.github/actions/netbird
+        with:
+          setup-key: ${{ secrets.NETBIRD_SETUP_KEY }}
+          management-url: ${{ vars.NETBIRD_MANAGEMENT_URL }}
+
+      - uses: ./.github/actions/tofu-setup
+        with:
+          state-repo-ssh-key: ${{ secrets.STATE_REPO_SSH_KEY }}
+
+      # modules/nixos evaluates and builds each VM's system, and switches the VM to it as root.
+      - uses: cachix/install-nix-action@v32
+
+      - name: Set up root access to the VMs
+        if: github.event_name != 'pull_request'
+        env:
+          KEY: ${{ secrets.ROOT_SSH_KEY }}
+        run: install -m 600 -D /dev/stdin ~/.ssh/id_ed25519 <<< "$KEY"
+
+      - name: Log in to the registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Plan or apply
+        env:
+          ACTION: ${{ github.event_name == 'pull_request' && 'plan' || 'apply' }}
+          # On a manual run nothing was deleted, so the base is the current commit.
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
+          ALLOW_REPLACE: ${{ inputs.allow_replace }}
+        run: scripts/tofu-all.sh "$ACTION" "$BASE"
+

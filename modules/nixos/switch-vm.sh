@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Runs on the VM as root, sent over SSH by switch.sh: switch-vm.sh <system>
+#
+# Exits with:
+#   0    Switched to <system>. A timer switches back in 5 minutes unless switch.sh stops it.
+#   100  Rebooting into <system>, once only. If it panics, GRUB boots the current system again.
+
+set -euo pipefail
+
+system=$1
+profile=/nix/var/nix/profiles/system
+
+grub_env() {
+  "$system/sw/bin/grub-editenv" /boot/grub/grubenv "$@"
+}
+
+# The same check as NixOS's autoUpgrade: only a new kernel, initrd or kernel modules need a reboot.
+needs_reboot() {
+  local booted new
+  booted=$(readlink /run/booted-system/{initrd,kernel,kernel-modules})
+  new=$(readlink "$system"/{initrd,kernel,kernel-modules})
+
+  [[ $booted != "$new" ]]
+}
+
+# Switches back unless switch.sh confirms over a new SSH connection: a system that breaks the
+# network or sshd would otherwise lock CI out until someone opens the console.
+arm_rollback() {
+  local old
+  old=$(readlink /run/current-system)
+
+  # Left over from a run that failed before it could confirm.
+  systemctl stop switch-rollback.timer 2>/dev/null || true
+
+  # --collect: a failed rollback must not block the name for the next run.
+  systemd-run --unit=switch-rollback --collect --on-active=5min \
+    /bin/sh -c "$old/sw/bin/nix-env -p $profile --set $old && $old/bin/switch-to-configuration switch"
+}
+
+switch_now() {
+  arm_rollback
+  "$system/bin/switch-to-configuration" switch
+  grub_env set saved_entry=0
+}
+
+reboot_once() {
+  "$system/bin/switch-to-configuration" boot
+
+  # Entry 0 is the new system. 1>1 is the second-newest generation in the "All configurations"
+  # submenu: the one running now, and what GRUB falls back to if the new one panics.
+  grub_env set next_entry=0 saved_entry='1>1'
+
+  systemctl --no-block reboot
+}
+
+# Cloud-init must finish first: it creates the "deploy" user that the system may take over.
+cloud-init status --wait >/dev/null || true
+
+nix-env -p "$profile" --set "$system"
+
+if needs_reboot; then
+  reboot_once
+  exit 100
+fi
+
+switch_now

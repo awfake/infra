@@ -1,14 +1,19 @@
 #!/usr/bin/env bash
-# CI entry point: ./scripts/tofu-all.sh plan|apply <base-commit>
-# Plans or applies every server, and destroys the VMs of servers deleted since <base-commit>.
+# CI entry point: ./scripts/tofu-all.sh plan|apply <base-commit> [server-dir...]
+# Plans or applies the given servers (default: all), and destroys the VMs of servers deleted since
+# <base-commit>.
 # Plans don't lock the state, so they can run beside an apply. ALLOW_REPLACE=true lets apply replace VMs.
 set -euo pipefail
 
 action=$1
 base=$2
+shift 2
+dirs=("$@")
+[[ ${#dirs[@]} -gt 0 ]] || dirs=(servers/*/)
+# Deploys and infra runs can overlap on one server, so applies wait for the state lock.
 if [[ $action == apply ]]; then
-  plan=(plan -input=false -out=tfplan)
-  destroy=(destroy -auto-approve -input=false)
+  plan=(plan -input=false -lock-timeout=15m -out=tfplan)
+  destroy=(destroy -auto-approve -input=false -lock-timeout=15m)
 else
   plan=(plan -input=false -lock=false -out=tfplan)
   destroy=(plan -destroy -input=false -lock=false)
@@ -28,9 +33,9 @@ if [[ -n $removed ]]; then
   git worktree remove --force "$old"
 fi
 
-vms='.resource_changes[] | select(.type == "proxmox_virtual_environment_vm")'
+vms='.resource_changes[] | select(.type == "proxmox_virtual_environment_vm" or .type == "digitalocean_droplet")'
 # Proxmox cannot shrink disks, and the provider only finds out half-way through apply.
-shrunk_disks="$vms"'
+shrunk_disks='.resource_changes[] | select(.type == "proxmox_virtual_environment_vm")
   | select(.change.before != null and .change.after != null)
   | (.change.before.disk | map({(.interface): .size}) | add) as $old
   | .change.after.disk[]
@@ -39,8 +44,8 @@ shrunk_disks="$vms"'
 # Replacing a VM wipes its disk.
 replaced="$vms"' | select(.change.actions | index("delete")) | .address'
 
-for tf in servers/*/main.tf; do
-  dir=$(dirname "$tf")
+for dir in "${dirs[@]}"; do
+  dir=${dir%/}
   echo "::group::$dir"
   scripts/tofu.sh "$dir" "${plan[@]}"
   json=$(scripts/tofu.sh "$dir" show -json tfplan)
@@ -57,7 +62,7 @@ for tf in servers/*/main.tf; do
     echo "::warning::$dir: the plan replaces the VM and wipes its disk. Apply needs allow_replace."
   fi
   if [[ $action == apply ]]; then
-    scripts/tofu.sh "$dir" apply -input=false tfplan
+    scripts/tofu.sh "$dir" apply -input=false -lock-timeout=15m tfplan
   fi
   echo "::endgroup::"
 done

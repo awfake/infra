@@ -5,34 +5,35 @@
     { nixpkgs, ... }:
     let
       lib = nixpkgs.lib;
-      nixos =
+      # A template is NixOS when its directory has a configuration.nix: one image per provider, with
+      # only templates/nixos/bare.nix in it.
+      templates = lib.attrNames (
+        lib.filterAttrs (n: t: t == "directory" && builtins.pathExists ./templates/${n}/configuration.nix) (
+          builtins.readDir ./templates
+        )
+      );
+      system =
         modules:
         lib.nixosSystem {
           system = "x86_64-linux";
           inherit modules;
         };
-      dirs =
-        path: pred:
-        lib.attrNames (lib.filterAttrs (n: t: t == "directory" && pred n) (builtins.readDir path));
-      # A template is NixOS when its name contains "nixos".
-      templates = dirs ./templates (lib.hasInfix "nixos");
-      # Servers on a NixOS template have a configuration.nix that imports their template's base.nix.
-      servers = dirs ./servers (name: builtins.pathExists ./servers/${name}/configuration.nix);
+      images = lib.genAttrs templates (t: system [ ./templates/${t}/configuration.nix ]);
     in
     {
-      nixosConfigurations = lib.genAttrs servers (name: nixos [ ./servers/${name}/configuration.nix ]);
+      # The system inside each image.
+      nixosConfigurations = images;
 
-      # One disk image per NixOS template: nix build .#<template>
-      # The Proxmox API only accepts plain disk images (not VMA backups), so the raw image is
-      # compressed to qcow2 for the upload.
-      packages.x86_64-linux = lib.genAttrs templates (
-        name:
-        let
-          inherit (nixos [ ./templates/${name}/base.nix ]) config pkgs;
-        in
-        pkgs.runCommand "${name}.qcow2" { } ''
-          ${pkgs.qemu-utils}/bin/qemu-img convert -c -O qcow2 ${config.system.build.cloudImage}/${config.image.baseName}.img $out
-        ''
-      );
+      # What a server's VM runs: its template plus servers/<server>/configuration.nix. modules/nixos
+      # passes the template from main.tf, so it is named only there.
+      lib.serverSystem =
+        template: server:
+        system [
+          ./templates/${template}/configuration.nix
+          ./servers/${server}/configuration.nix
+        ];
+
+      # The disk image to upload, one per template: nix build .#<template>
+      packages.x86_64-linux = lib.mapAttrs (_: c: c.config.system.build.uploadImage) images;
     };
 }

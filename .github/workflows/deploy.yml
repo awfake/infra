@@ -1,0 +1,162 @@
+# Deploys a commit of an app into one of the slots of its server, then applies that server. Started
+# by deploy-app.yml from app repositories.
+#
+# Slots are fixed: servers/<server>/slots.json lists them, with the repo each one is for. What a slot
+# runs (the compose file and the commit) is committed to main at servers/<server>/deploys/<slot>/.
+name: deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      repo:
+        description: App repository name, without the owner.
+        type: string
+        required: true
+      environment:
+        description: dev, prod, ... The server is servers/<repo>-<environment>.
+        type: string
+        required: true
+      slot:
+        description: Slot on the server, from its slots.json. It is also the compose project name.
+        type: string
+        required: true
+      compose:
+        description: dev, staging, prod, ... The compose file is infra/<compose>/compose.yml in the app.
+        type: string
+        required: true
+      ref:
+        description: Full commit SHA. Its image and compose files must be pushed with it (deploy-app.yml).
+        type: string
+        required: true
+      token:
+        description: GitHub OIDC token of the app's run, which proves the request comes from it.
+        type: string
+        required: true
+
+run-name: Deploy ${{ inputs.repo }}@${{ inputs.ref }} (${{ inputs.compose }}) to ${{ inputs.environment }}/${{ inputs.slot }}
+
+permissions:
+  contents: read
+  packages: read
+
+env:
+  SERVER: servers/${{ inputs.repo }}-${{ inputs.environment }}
+  SLOT: ${{ inputs.slot }}
+  COMPOSE: ${{ inputs.compose }}
+  APP_REPO: ${{ github.repository_owner }}/${{ inputs.repo }}
+  REF: ${{ inputs.ref }}
+  TOFU_STATE_PASSPHRASE: ${{ secrets.TOFU_STATE_PASSPHRASE }}
+  STATE_REPO: ${{ vars.STATE_REPO }}
+  PROXMOX_VE_ENDPOINT: ${{ vars.PROXMOX_VE_ENDPOINT }}
+  PROXMOX_VE_API_TOKEN: ${{ secrets.PROXMOX_VE_API_TOKEN }}
+  PROXMOX_VE_INSECURE: ${{ vars.PROXMOX_VE_INSECURE }}
+  DIGITALOCEAN_TOKEN: ${{ secrets.DIGITALOCEAN_TOKEN }}
+
+jobs:
+  # A job of its own, outside the queue below: the token expires a few minutes after the app's run.
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check request
+        env:
+          TOKEN: ${{ inputs.token }}
+        run: |
+          fail() {
+            echo "::error::$1"
+            exit 1
+          }
+
+          # These become paths.
+          name='^[a-z0-9][a-z0-9_-]*$'
+          [[ $SERVER =~ ^servers/[a-z0-9-]+$ ]] || fail "repo and environment may only have a-z, 0-9 and -."
+          [[ $SLOT =~ $name ]] || fail "slot may only have a-z, 0-9, _ and -."
+          [[ $COMPOSE =~ $name ]] || fail "compose may only have a-z, 0-9, _ and -."
+
+          [[ -f $SERVER/slots.json ]] || fail "$SERVER/slots.json does not exist."
+          jq -e --arg s "$SLOT" --arg r "$APP_REPO" '.[$s].repo == $r' "$SERVER/slots.json" >/dev/null ||
+            fail "$SERVER/slots.json has no slot $SLOT for $APP_REPO."
+
+          python3 -m venv /tmp/venv
+          /tmp/venv/bin/pip install -q 'pyjwt[crypto]==2.15.1'
+          /tmp/venv/bin/python scripts/check-deploy-token.py
+
+  deploy:
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      # Pushes the deploy commit to main.
+      contents: write
+      packages: read
+    # One server at a time: deploys to its slots share its state.
+    concurrency:
+      group: deploy-${{ inputs.repo }}-${{ inputs.environment }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oras-project/setup-oras@v1
+
+      # oras uses this login for the compose files. composed-app gives it to the VM for the image
+      # pull. The token expires when the job ends.
+      - name: Log in to the registry
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      # Recorded first: if the apply fails, the next infra run tries again.
+      - name: Record the deploy
+        run: |
+          compose_files=$RUNNER_TEMP/compose
+          deploy=$SERVER/deploys/$SLOT
+
+          oras pull -o "$compose_files" "ghcr.io/$APP_REPO:$REF-compose"
+          compose_yml=$compose_files/infra/$COMPOSE/compose.yml
+          if [[ ! -f $compose_yml ]]; then
+            echo "::error::$APP_REPO has no infra/$COMPOSE/compose.yml at $REF."
+            exit 1
+          fi
+
+          mkdir -p "$deploy"
+          cp "$compose_yml" "$deploy/compose.yml"
+          jq -n --arg repo "$APP_REPO" --arg compose "$COMPOSE" --arg ref "$REF" \
+            '{repo: $repo, compose: $compose, ref: $ref}' > "$deploy/deploy.json"
+
+          git add "$deploy"
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qm "Deploy $APP_REPO@${REF:0:7} ($COMPOSE) to $SERVER/$SLOT"
+
+          # Others may have pushed meanwhile; deploys only touch their own slot's directory. A push
+          # with this token starts no workflows, so there is no infra run to skip.
+          for _ in 1 2 3 4 5; do
+            if git push -q origin HEAD:main; then
+              exit 0
+            fi
+            git pull -q --rebase origin main
+          done
+          exit 1
+
+      - uses: ./.github/actions/netbird
+        with:
+          setup-key: ${{ secrets.NETBIRD_SETUP_KEY }}
+          management-url: ${{ vars.NETBIRD_MANAGEMENT_URL }}
+
+      - uses: ./.github/actions/tofu-setup
+        with:
+          state-repo-ssh-key: ${{ secrets.STATE_REPO_SSH_KEY }}
+
+      # modules/nixos evaluates and builds each VM's system, and switches the VM to it as root.
+      - uses: cachix/install-nix-action@v32
+
+      - name: Set up root access to the VMs
+        env:
+          KEY: ${{ secrets.ROOT_SSH_KEY }}
+        run: install -m 600 -D /dev/stdin ~/.ssh/id_ed25519 <<< "$KEY"
+
+      - name: Apply
+        run: scripts/tofu-all.sh apply HEAD "$SERVER"

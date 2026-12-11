@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       template:
-        description: Directory in templates/ (name contains "nixos").
+        description: A NixOS template, a directory in templates/ with a configuration.nix (nixos-onprem, nixos-digitalocean, ...).
         type: string
-        default: nixos
+        default: nixos-onprem
 
 # Same queue as the infra workflow: the state is locked, but queueing runs beats failing them on the lock.
 concurrency:
@@ -26,6 +26,9 @@ jobs:
       PROXMOX_VE_API_TOKEN: ${{ secrets.PROXMOX_VE_API_TOKEN }}
       PROXMOX_VE_INSECURE: ${{ vars.PROXMOX_VE_INSECURE }}
       STATE_REPO: ${{ vars.STATE_REPO }}
+      DIGITALOCEAN_TOKEN: ${{ secrets.DIGITALOCEAN_TOKEN }}
+      SPACES_ACCESS_KEY_ID: ${{ secrets.SPACES_ACCESS_KEY_ID }}
+      SPACES_SECRET_ACCESS_KEY: ${{ secrets.SPACES_SECRET_ACCESS_KEY }}
     steps:
       - uses: actions/checkout@v7
 

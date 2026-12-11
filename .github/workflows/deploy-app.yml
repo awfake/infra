@@ -1,12 +1,21 @@
-# Builds an app's image and deploys it to one environment: a directory in the app's infra/ (dev, prod, ...).
-# Called from app repositories. "github" here is the calling repository.
+# Builds an app's image from the commit the workflow runs on, then asks infra to deploy that commit
+# into one slot of a server (infra's deploy workflow). Called from app repositories: "github" here is
+# the calling repository.
 name: deploy-app
 
 on:
   workflow_call:
     inputs:
       environment:
-        description: Directory in the app's infra/.
+        description: dev, prod, ... The server is infra's servers/<repo>-<environment>.
+        type: string
+        required: true
+      slot:
+        description: Slot on the server, from its slots.json in infra.
+        type: string
+        required: true
+      compose:
+        description: dev, staging, prod, ... Deploys infra/<compose>/compose.yml from this repo.
         type: string
         required: true
       dockerfile:
@@ -16,25 +25,21 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    # One deploy per environment at a time. The state is locked too, but queueing beats failing on the lock.
-    concurrency:
-      group: deploy-${{ github.repository }}-${{ inputs.environment }}
-      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
     env:
-      DIR: infra/${{ inputs.environment }}
+      # The commit tag never moves, so infra records exactly what runs where.
+      # The app's compose.yml uses it as ${IMAGE_TAG}.
+      IMAGE: ghcr.io/${{ github.repository }}:${{ github.sha }}
+      # Infra reads the compose file from here: unlike the repo, the registry is readable by infra's
+      # own token. A tag in the same package, which infra can already read.
+      COMPOSE_FILES: ghcr.io/${{ github.repository }}:${{ github.sha }}-compose
       DOCKERFILE: ${{ inputs.dockerfile }}
-      # The image name in the app's compose.yml must match.
-      IMAGE: ghcr.io/${{ github.repository }}:latest
-      STATE: apps/${{ github.event.repository.name }}/${{ inputs.environment }}.json
-      TOFU_STATE_PASSPHRASE: ${{ secrets.TOFU_STATE_PASSPHRASE }}
-      PROXMOX_VE_ENDPOINT: ${{ vars.PROXMOX_VE_ENDPOINT }}
-      PROXMOX_VE_API_TOKEN: ${{ secrets.PROXMOX_VE_API_TOKEN }}
-      PROXMOX_VE_INSECURE: ${{ vars.PROXMOX_VE_INSECURE }}
-      STATE_REPO: ${{ vars.STATE_REPO }}
     steps:
       - uses: actions/checkout@v7
 
-      # composed-app gives this login to the VM for the pull. The token expires when the job ends.
       - name: Build and push image
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -47,42 +52,34 @@ jobs:
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
           docker push "$IMAGE"
 
-      # The infra repo has the shared actions and scripts. Its modules are fetched over SSH by tofu init.
-      - uses: actions/checkout@v7
+      - uses: oras-project/setup-oras@v1
+
+      # All of infra/, so any compose file of this commit can be deployed.
+      - name: Push compose files
+        run: oras push "$COMPOSE_FILES" --artifact-type application/vnd.compose-files infra
+
+      # This app can only start infra's workflows; it cannot change infra or read its secrets.
+      - uses: actions/create-github-app-token@v2
+        id: trigger
         with:
-          repository: awfake/infra
-          ssh-key: ${{ secrets.INFRA_REPO_SSH_KEY }}
-          path: .infra
+          app-id: ${{ vars.DEPLOY_TRIGGER_APP_ID }}
+          private-key: ${{ secrets.DEPLOY_TRIGGER_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: infra
 
-      - name: Check environment
-        run: test -f "$DIR/main.tf" || { echo "::error::$DIR/main.tf does not exist"; exit 1; }
-
-      - uses: ./.infra/.github/actions/netbird
-        with:
-          setup-key: ${{ secrets.NETBIRD_SETUP_KEY }}
-          management-url: ${{ vars.NETBIRD_MANAGEMENT_URL }}
-
-      - uses: ./.infra/.github/actions/tofu-setup
-        with:
-          state-repo-ssh-key: ${{ secrets.STATE_REPO_SSH_KEY }}
-
-      - name: Set up access to infra modules
+      # The OIDC token proves to infra which repo, commit and branch this run is. Its audience must
+      # match infra's scripts/check-deploy-token.py.
+      - name: Start the deploy
         env:
-          KEY: ${{ secrets.INFRA_REPO_SSH_KEY }}
-        run: install -m 600 -D /dev/stdin ~/.ssh/id_ed25519 <<< "$KEY"
-
-      - name: Plan
-        run: .infra/scripts/tofu.sh "$DIR" plan -input=false -out=tfplan
-
-      # Replacing the VM wipes its disk and every other project on it.
-      - name: Check that the VM stays
+          GH_TOKEN: ${{ steps.trigger.outputs.token }}
+          ENVIRONMENT: ${{ inputs.environment }}
+          SLOT: ${{ inputs.slot }}
+          COMPOSE: ${{ inputs.compose }}
+          REPO: ${{ github.event.repository.name }}
         run: |
-          replaced=$(.infra/scripts/tofu.sh "$DIR" show -json tfplan | jq -r '.resource_changes[]
-            | select(.type == "proxmox_virtual_environment_vm" and (.change.actions | index("delete"))) | .address')
-          if [[ -n $replaced ]]; then
-            echo "::error::The plan replaces the VM ($replaced). Apply it by hand if this is intended."
-            exit 1
-          fi
-
-      - name: Apply
-        run: .infra/scripts/tofu.sh "$DIR" apply -input=false tfplan
+          token=$(curl -fsSL -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=infra-deploy" | jq -r .value)
+          gh workflow run deploy.yml -R "$GITHUB_REPOSITORY_OWNER/infra" \
+            -f repo="$REPO" -f environment="$ENVIRONMENT" -f slot="$SLOT" -f compose="$COMPOSE" \
+            -f ref="$GITHUB_SHA" -f token="$token"
+          echo "::notice::Deploy started: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY_OWNER/infra/actions/workflows/deploy.yml"
