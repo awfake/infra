@@ -2,6 +2,6 @@
   "ri-www": {
     "repo": "awfake/ri-www",
     "compose": "dev",
-    "ref": "024bd0180d08dc077d6dc76859d18a1563cd10c3"
+    "ref": "c00a452ef47bf9262c580d6a0539baa6b2e182cb"
   }
 }
