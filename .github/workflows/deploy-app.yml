@@ -92,6 +92,12 @@ jobs:
             echo "::error::GitHub did not return the deploy's run ID."
             exit 1
           fi
-          echo "::notice::Deploy: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY_OWNER/infra/actions/runs/$run_id"
+          echo "::notice::Deploy started, its log follows when it ends: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY_OWNER/infra/actions/runs/$run_id"
 
-          gh run watch "$run_id" -R "$GITHUB_REPOSITORY_OWNER/infra" --exit-status --interval 10
+          # Developers may not have access to infra, so its log is shown here. The watch itself prints
+          # the run's status over and over.
+          rc=0
+          gh run watch "$run_id" -R "$GITHUB_REPOSITORY_OWNER/infra" --exit-status --interval 10 \
+            >/dev/null || rc=$?
+          gh run view "$run_id" -R "$GITHUB_REPOSITORY_OWNER/infra" --log
+          exit "$rc"
