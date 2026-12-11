@@ -59,6 +59,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - uses: astral-sh/setup-uv@v10
+
       - name: Check request
         env:
           TOKEN: ${{ inputs.token }}
@@ -78,9 +80,7 @@ jobs:
           jq -e --arg s "$SLOT" --arg r "$APP_REPO" '.[$s].repo == $r' "$SERVER/slots.json" >/dev/null ||
             fail "$SERVER/slots.json has no slot $SLOT for $APP_REPO."
 
-          python3 -m venv /tmp/venv
-          /tmp/venv/bin/pip install -q 'pyjwt[crypto]==2.15.1'
-          /tmp/venv/bin/python scripts/check-deploy-token.py
+          uv run scripts/check-deploy-token.py
 
   deploy:
     needs: check

@@ -1,7 +1,10 @@
+# /// script
+# dependencies = ["pyjwt[crypto]==2.15.1"]
+# ///
 """Checks that a deploy request comes from the app it names: the request carries a GitHub OIDC token,
 which GitHub signs and fills with facts about the run that asked for it.
 
-Usage (in CI): TOKEN=... APP_REPO=owner/app REF=<sha> python check-deploy-token.py
+Usage (in CI): TOKEN=... APP_REPO=owner/app REF=<sha> uv run check-deploy-token.py
 """
 
 import os
