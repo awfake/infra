@@ -112,6 +112,20 @@ jobs:
           ssh=(-i ~/.ssh/deploy -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
             -o LogLevel=ERROR -o ConnectTimeout=10)
 
+          # A route through NetBird takes a moment to work after the join.
+          reachable=
+          for _ in $(seq 12); do
+            if ssh "${ssh[@]}" "$TARGET" true; then
+              reachable=1
+              break
+            fi
+            sleep 5
+          done
+          if [[ -z $reachable ]]; then
+            echo "::error::No SSH to $TARGET. An on-prem server needs the secret NETBIRD_SETUP_KEY in this repo, with a key whose group reaches the server."
+            exit 1
+          fi
+
           # The VM pulls with this job's login, which can only read this repo's packages. The user's
           # runtime directory is in memory, and the script below deletes the login after the pull.
           auth_dir="/run/user/\$(id -u)/deploy-auth/$SLOT"

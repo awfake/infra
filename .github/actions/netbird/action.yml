@@ -31,6 +31,8 @@ runs:
             sudo tar -xzf netbird.tar.gz -C /usr/local/bin netbird &&
             sudo netbird service install &&
             sudo netbird service start &&
+            # "up" gives the daemon only a few seconds to open its socket.
+            timeout 30 sh -c 'until [ -S /var/run/netbird.sock ]; do sleep 0.5; done' &&
             sudo netbird up --setup-key "$NETBIRD_SETUP_KEY" --hostname "gh-$GITHUB_RUN_ID" \
               ${NETBIRD_MANAGEMENT_URL:+--management-url "$NETBIRD_MANAGEMENT_URL"}
         }
