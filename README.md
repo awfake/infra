@@ -39,7 +39,7 @@ DEPLOY_TRIGGER_PRIVATE_KEY
 5. In each app's package settings, give this repo read access (Manage Actions access): deploys read
    the app's compose files, and servers pull its images, with this repo's token.
 6. If `main` is protected, let GitHub Actions push to it: the deploy workflow commits what runs in
-   each slot to `servers/<server>/deploys/` with its own token.
+   each slot to `servers/<server>/deploys.json` with its own token.
 7. NetBird: let CI's group reach the on-prem LAN.
 8. Run the `nixos-template` action to build a base image for NixOS-powered VMs.
 

@@ -2,7 +2,7 @@
 # by deploy-app.yml from app repositories.
 #
 # Slots are fixed: servers/<server>/slots.json lists them, with the repo each one is for. What a slot
-# runs (the compose file and the commit) is committed to main at servers/<server>/deploys/<slot>/.
+# runs (the compose file variant and the commit) is committed to main in servers/<server>/deploys.json.
 name: deploy
 
 on:
@@ -98,8 +98,8 @@ jobs:
 
       - uses: oras-project/setup-oras@v1
 
-      # oras uses this login for the compose files. composed-app gives it to the VM for the image
-      # pull. The token expires when the job ends.
+      # oras uses this login for the compose files, here and in composed-app. composed-app also gives
+      # it to the VM for the image pull. The token expires when the job ends.
       - name: Log in to the registry
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -109,8 +109,9 @@ jobs:
       - name: Record the deploy
         run: |
           compose_files=$RUNNER_TEMP/compose
-          deploy=$SERVER/deploys/$SLOT
+          deploys=$SERVER/deploys.json
 
+          # Checked here, so a deploy that cannot apply is never recorded.
           oras pull -o "$compose_files" "ghcr.io/$APP_REPO:$REF-compose"
           compose_yml=$compose_files/infra/$COMPOSE/compose.yml
           if [[ ! -f $compose_yml ]]; then
@@ -118,26 +119,30 @@ jobs:
             exit 1
           fi
 
-          mkdir -p "$deploy"
-          cp "$compose_yml" "$deploy/compose.yml"
-          jq -n --arg repo "$APP_REPO" --arg compose "$COMPOSE" --arg ref "$REF" \
-            '{repo: $repo, compose: $compose, ref: $ref}' > "$deploy/deploy.json"
-
-          git add "$deploy"
-          if git diff --cached --quiet; then
-            exit 0
-          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -qm "Deploy $APP_REPO@${REF:0:7} ($COMPOSE) to $SERVER/$SLOT"
 
-          # Others may have pushed meanwhile; deploys only touch their own slot's directory. A push
-          # with this token starts no workflows, so there is no infra run to skip.
+          record() {
+            [[ -f $deploys ]] || echo '{}' > "$deploys"
+            jq --arg slot "$SLOT" --arg repo "$APP_REPO" --arg compose "$COMPOSE" --arg ref "$REF" \
+              '.[$slot] = {$repo, $compose, $ref}' "$deploys" > "$deploys.new"
+            mv "$deploys.new" "$deploys"
+
+            git add "$deploys"
+            git diff --cached --quiet && exit 0  # Already deployed.
+            git commit -qm "Deploy $APP_REPO@${REF:0:7} ($COMPOSE) to $SERVER/$SLOT"
+          }
+
+          # Others may have pushed meanwhile: then the deploy is recorded again on top of their
+          # commits, instead of a rebase that conflicts on this file. A push with this token starts
+          # no workflows.
           for _ in 1 2 3 4 5; do
+            record
             if git push -q origin HEAD:main; then
               exit 0
             fi
-            git pull -q --rebase origin main
+            git fetch -q origin main
+            git reset -q --hard origin/main
           done
           exit 1
 

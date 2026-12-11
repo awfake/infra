@@ -1,9 +1,9 @@
 # Deploys one Docker Compose project, a "slot", to a VM over SSH. Several slots can share one VM:
 # each has its own directory, compose project name and host port.
 #
-# What runs in a slot is recorded by the deploy workflow in servers/<server>/deploys/<slot>/:
-# deploy.json (repo, compose, ref) and the compose file itself. A slot nothing was deployed to runs
-# nothing.
+# What runs in a slot is recorded by the deploy workflow in servers/<server>/deploys.json:
+# { "<slot>": { repo, compose, ref } }. A slot nothing was deployed to runs nothing. The compose file
+# is pulled at apply time from the app's registry, where deploy-app.yml pushed it with oras.
 
 variable "name" {
   description = "Slot name, which is also the compose project name. Must be unique on the VM."
@@ -34,12 +34,15 @@ variable "port" {
 
 locals {
   # This module is called from servers/<server>/main.tf, the tofu root.
-  slot        = "${path.root}/deploys/${var.name}"
-  deploy      = fileexists("${local.slot}/deploy.json") ? jsondecode(file("${local.slot}/deploy.json")) : null
-  ref         = try(local.deploy.ref, "")
-  compose_yml = try(file("${local.slot}/compose.yml"), "")
+  deploys = fileexists("${path.root}/deploys.json") ? jsondecode(file("${path.root}/deploys.json")) : {}
+  deploy  = lookup(local.deploys, var.name, null)
+  ref     = try(local.deploy.ref, "")
   # A slot given to another repo stays empty until that repo deploys to it.
   deployed = try(local.deploy.repo == var.repo, false)
+
+  # Pulled into .terraform, which git ignores.
+  pull_dir    = "${abspath(path.root)}/.terraform/compose/${var.name}"
+  compose_yml = "${local.pull_dir}/infra/${try(local.deploy.compose, "")}/compose.yml"
 
   # Paths are shell expressions, resolved on the VM: the module does not know the user's home or uid.
   # The SSH user runs its own rootless Docker; non-login SSH sessions don't get DOCKER_HOST set.
@@ -82,7 +85,7 @@ resource "terraform_data" "project" {
 
 resource "terraform_data" "deploy" {
   count            = local.deployed ? 1 : 0
-  triggers_replace = [local.ref, sha256(local.compose_yml), var.port, var.host.id]
+  triggers_replace = [local.ref, try(local.deploy.compose, ""), var.port, var.host.id]
   depends_on       = [terraform_data.project]
 
   connection {
@@ -92,12 +95,28 @@ resource "terraform_data" "deploy" {
     private_key = var.host.private_key
   }
 
+  # Cleared first, so a compose file left from an earlier deploy is never used.
+  provisioner "local-exec" {
+    environment = {
+      DIR      = local.pull_dir
+      ARTIFACT = "ghcr.io/${var.repo}:${local.ref}-compose"
+    }
+    command = "rm -rf \"$DIR\" && oras pull -o \"$DIR\" \"$ARTIFACT\""
+  }
+
   # A step of its own: tofu hides the output of any step that contains a sensitive value.
   provisioner "remote-exec" {
     inline = [
       "mkdir -p -m 700 ${local.auth_dir}",
       "cat > ${local.auth_dir}/config.json <<'AUTHS_EOF'\n${local.auths}\nAUTHS_EOF",
+      "mkdir -p ${local.dir}",
     ]
+  }
+
+  # Relative to the SSH user's home, which is local.dir's $HOME.
+  provisioner "file" {
+    source      = local.compose_yml
+    destination = "compose/${var.name}/compose.yml"
   }
 
   provisioner "remote-exec" {
@@ -106,8 +125,6 @@ resource "terraform_data" "deploy" {
     inline = [
       "set -e",
       "trap 'rm -rf ${local.auth_dir}' EXIT",
-      "mkdir -p ${local.dir}",
-      "cat > ${local.dir}/compose.yml <<'COMPOSE_EOF'\n${local.compose_yml}\nCOMPOSE_EOF",
       "DOCKER_CONFIG=${local.auth_dir} ${local.compose} up -d --remove-orphans",
       "${local.docker} image prune -af",
     ]

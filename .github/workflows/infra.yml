@@ -16,7 +16,7 @@ concurrency:
 
 permissions:
   contents: read
-  # Redeploys (e.g. to a replaced VM) pull app images with this job's token.
+  # Redeploys (e.g. to a replaced VM) pull app images and compose files with this job's token.
   packages: read
 
 env:
@@ -53,6 +53,9 @@ jobs:
         env:
           KEY: ${{ secrets.ROOT_SSH_KEY }}
         run: install -m 600 -D /dev/stdin ~/.ssh/id_ed25519 <<< "$KEY"
+
+      # composed-app pulls the apps' compose files with it.
+      - uses: oras-project/setup-oras@v1
 
       - name: Log in to the registry
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
