@@ -99,6 +99,11 @@ jobs:
 
       - uses: oras-project/setup-oras@v1
 
+      - uses: ./.github/actions/netbird
+        with:
+          setup-key: ${{ secrets.NETBIRD_SETUP_KEY }}
+          management-url: ${{ vars.NETBIRD_MANAGEMENT_URL }}
+
       # oras uses this login for the compose files, here and in composed-app. composed-app also gives
       # it to the VM for the image pull. The token expires when the job ends.
       - name: Log in to the registry
@@ -119,11 +124,6 @@ jobs:
 
           scripts/set-deploy.sh
 
-      - uses: ./.github/actions/netbird
-        with:
-          setup-key: ${{ secrets.NETBIRD_SETUP_KEY }}
-          management-url: ${{ vars.NETBIRD_MANAGEMENT_URL }}
-
       - uses: ./.github/actions/tofu-setup
         with:
           state-repo-ssh-key: ${{ secrets.STATE_REPO_SSH_KEY }}
@@ -135,6 +135,8 @@ jobs:
         env:
           KEY: ${{ secrets.ROOT_SSH_KEY }}
         run: install -m 600 -D /dev/stdin ~/.ssh/id_ed25519 <<< "$KEY"
+
+      - uses: ./.github/actions/netbird/wait
 
       - name: Apply
         run: scripts/tofu-all.sh apply HEAD "$SERVER"

@@ -33,6 +33,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - uses: ./.github/actions/netbird
+        with:
+          setup-key: ${{ secrets.NETBIRD_SETUP_KEY }}
+          management-url: ${{ vars.NETBIRD_MANAGEMENT_URL }}
+
       # The image is built inside a VM, which needs KVM. GitHub's Linux runners have it, but only root can use it.
       - name: Enable KVM
         run: |
@@ -50,14 +55,11 @@ jobs:
           ls -lh "$image"
           echo "TF_VAR_image=$image" >> "$GITHUB_ENV"
 
-      - uses: ./.github/actions/netbird
-        with:
-          setup-key: ${{ secrets.NETBIRD_SETUP_KEY }}
-          management-url: ${{ vars.NETBIRD_MANAGEMENT_URL }}
-
       - uses: ./.github/actions/tofu-setup
         with:
           state-repo-ssh-key: ${{ secrets.STATE_REPO_SSH_KEY }}
+
+      - uses: ./.github/actions/netbird/wait
 
       - name: Upload and create template
         run: scripts/tofu.sh "templates/$TEMPLATE" apply -auto-approve -input=false

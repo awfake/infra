@@ -1,0 +1,20 @@
+name: netbird-wait
+description: Wait until the netbird action has joined the NetBird network.
+
+runs:
+  using: composite
+  steps:
+    - name: Wait for NetBird
+      shell: bash
+      run: |
+        for _ in $(seq 120); do
+          [[ -f $RUNNER_TEMP/netbird.rc ]] && break
+          sleep 1
+        done
+
+        cat "$RUNNER_TEMP/netbird.log"
+        if [[ $(cat "$RUNNER_TEMP/netbird.rc" 2>/dev/null) != 0 ]]; then
+          echo "::error::Joining NetBird failed or took over 2 minutes."
+          exit 1
+        fi
+        netbird status

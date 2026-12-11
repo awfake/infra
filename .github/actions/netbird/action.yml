@@ -1,5 +1,5 @@
 name: netbird
-description: Join NetBird network.
+description: Start joining the NetBird network in the background. Use netbird/wait before using it.
 
 inputs:
   setup-key:
@@ -12,13 +12,33 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Join NetBird
+    # In the background, so the job's other setup runs meanwhile. The release file, rather than
+    # install.sh: its apt repository setup took most of the time.
+    - name: Start joining NetBird
       shell: bash
       env:
+        VERSION: 0.85.0
+        SHA256: e061e51d3be75af429da4be5c09b969996b60ae9f0aff79546302001becd5197
         NETBIRD_SETUP_KEY: ${{ inputs.setup-key }}
         NETBIRD_MANAGEMENT_URL: ${{ inputs.management-url }}
       run: |
-        curl -fsSL https://pkgs.netbird.io/install.sh | sh
-        sudo netbird up --setup-key "$NETBIRD_SETUP_KEY" --hostname "gh-$GITHUB_RUN_ID" \
-          ${NETBIRD_MANAGEMENT_URL:+--management-url "$NETBIRD_MANAGEMENT_URL"}
-        netbird status
+        # Commands chained with &&: set -e does nothing in a function called from ||.
+        join() {
+          cd "$RUNNER_TEMP" &&
+            curl -fsSL -o netbird.tar.gz \
+              "https://github.com/netbirdio/netbird/releases/download/v$VERSION/netbird_${VERSION}_linux_amd64.tar.gz" &&
+            echo "$SHA256  netbird.tar.gz" | sha256sum -c &&
+            sudo tar -xzf netbird.tar.gz -C /usr/local/bin netbird &&
+            sudo netbird service install &&
+            sudo netbird service start &&
+            sudo netbird up --setup-key "$NETBIRD_SETUP_KEY" --hostname "gh-$GITHUB_RUN_ID" \
+              ${NETBIRD_MANAGEMENT_URL:+--management-url "$NETBIRD_MANAGEMENT_URL"}
+        }
+
+        # The wait action reads the exit code from netbird.rc. All output goes to the log: the step
+        # would otherwise wait for the background job to close it.
+        (
+          rc=0
+          join || rc=$?
+          echo "$rc" >"$RUNNER_TEMP/netbird.rc"
+        ) </dev/null >"$RUNNER_TEMP/netbird.log" 2>&1 &

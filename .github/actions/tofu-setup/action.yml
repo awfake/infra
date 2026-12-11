@@ -8,6 +8,14 @@ inputs:
 runs:
   using: composite
   steps:
+    # tofu.sh points TF_PLUGIN_CACHE_DIR here. Keyed on all .tf files, so a changed provider version
+    # saves a new cache; restore-keys still starts from the last one.
+    - uses: actions/cache@v6
+      with:
+        path: ~/.terraform.d/plugin-cache
+        key: tofu-providers-${{ hashFiles('**/*.tf') }}
+        restore-keys: tofu-providers-
+
     - uses: opentofu/setup-opentofu@v2
       with:
         tofu_wrapper: false
