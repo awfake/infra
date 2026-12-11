@@ -42,12 +42,13 @@ DEPLOY_ACCESS_PRIVATE_KEY
 ## Adding an app
 
 1. Create `servers/<app>-<environment>/` with `main.tf` and `configuration.nix` (copy them). In
-   `main.tf`, the `deploy` module names the app repo and its GitHub environment (dev, prod, ...);
-   `protected = true` lets only protected branches deploy there.
-2. Run the `infra` action. It creates the VM and gives the app repo's environment `DEPLOY_TARGET` and
-   `DEPLOY_SSH_KEY`.
+   `main.tf`, the `deploy` module names the app repo, its GitHub environment (dev, prod, ...) and the
+   slots: the compose projects the server runs, each with its host port. Compose projects that are
+   not slots get stopped. `protected = true` lets only protected branches deploy there.
+2. Run the `infra` action. It creates the VM and gives the app repo's environment `DEPLOY_TARGET`,
+   `DEPLOY_SSH_KEY` and `DEPLOY_SLOTS`.
 3. For an on-prem server: give the app repo (or the environment) the secret `NETBIRD_SETUP_KEY` and
    the variable `NETBIRD_MANAGEMENT_URL`. Use a setup key whose group reaches only this app's VMs.
 4. In the app repo: `infra/<compose>/compose.yml` for each variant (dev, staging, prod, ...), with
-   `image: ghcr.io/<org>/<app>:${IMAGE_TAG}`, and a workflow that calls `deploy-app` (see ri-www).
-   A deploy puts one variant into one slot, a compose project on the server.
+   `image: ghcr.io/<org>/<app>:${IMAGE_TAG}` and `ports: ["${PORT}:<container port>"]`, and a
+   workflow that calls `deploy-app` (see ri-www). A deploy puts one variant into one slot.

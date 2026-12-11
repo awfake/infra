@@ -16,5 +16,6 @@ module "deploy" {
   source      = "../../modules/deploy-environment"
   repo        = "ri-www"
   environment = "dev"
+  slots       = { ri-www = 8080 }
   host        = module.nixos.connection
 }

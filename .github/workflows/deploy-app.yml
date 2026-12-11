@@ -2,8 +2,9 @@
 # servers over SSH. Called from app repositories: "github", "vars" and "secrets" here are the calling
 # repository's.
 #
-# Infra gives the server's address and key to the app repo's GitHub environment (DEPLOY_TARGET,
-# DEPLOY_SSH_KEY, see modules/deploy-environment). GitHub records each deploy in that environment.
+# Infra gives the server's address, key and slots to the app repo's GitHub environment (DEPLOY_TARGET,
+# DEPLOY_SSH_KEY, DEPLOY_SLOTS, see modules/deploy-environment). GitHub records each deploy in that
+# environment.
 name: deploy-app
 
 on:
@@ -18,7 +19,7 @@ on:
         type: string
         required: true
       slot:
-        description: Compose project name on the server. Slots run side by side. Default is the repo's name.
+        description: Slot on the server, from its main.tf in infra. It is the compose project name. Default is the repo's name.
         type: string
         default: ""
       dockerfile:
@@ -66,6 +67,7 @@ jobs:
       SLOT: ${{ inputs.slot || github.event.repository.name }}
       COMPOSE: ${{ inputs.compose }}
       TARGET: ${{ vars.DEPLOY_TARGET }}
+      SLOTS: ${{ vars.DEPLOY_SLOTS }}
       # Only servers on the on-prem LAN need NetBird. "secrets" cannot be used in a step's "if".
       NETBIRD_SETUP_KEY: ${{ secrets.NETBIRD_SETUP_KEY }}
     steps:
@@ -92,6 +94,10 @@ jobs:
           [[ -f infra/$COMPOSE/compose.yml ]] || fail "infra/$COMPOSE/compose.yml does not exist."
           [[ -n $TARGET ]] ||
             fail "This environment has no DEPLOY_TARGET: add the server to infra and run its workflow."
+          # Infra stops projects that are not slots, so a deploy to one would not last.
+          port=$(jq -er --arg slot "$SLOT" '.[$slot]' <<<"$SLOTS") ||
+            fail "The server has no slot $SLOT: add it to the server's main.tf in infra."
+          echo "PORT=$port" >>"$GITHUB_ENV"
 
       - uses: awfake/infra/.github/actions/netbird/wait@main
         if: env.NETBIRD_SETUP_KEY != ''
@@ -116,10 +122,11 @@ jobs:
 
           scp "${ssh[@]}" "infra/$COMPOSE/compose.yml" "$TARGET:compose/$SLOT/compose.yml"
 
-          ssh "${ssh[@]}" "$TARGET" bash -s -- "$SLOT" "$GITHUB_SHA" <<'EOF'
+          ssh "${ssh[@]}" "$TARGET" bash -s -- "$SLOT" "$GITHUB_SHA" "$PORT" <<'EOF'
           set -euo pipefail
           slot=$1
           tag=$2
+          port=$3
 
           # The user runs its own rootless Docker; non-login SSH sessions don't get DOCKER_HOST set.
           export DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock
@@ -128,7 +135,8 @@ jobs:
 
           # </dev/null: bash reads this script from stdin, and docker must not read the rest of it.
           # Restarts after the deploy use the images already pulled, so they need no login.
-          IMAGE_TAG=$tag docker compose -p "$slot" -f "compose/$slot/compose.yml" \
+          # compose.yml picks the image with ${IMAGE_TAG} and publishes ${PORT}.
+          IMAGE_TAG=$tag PORT=$port docker compose -p "$slot" -f "compose/$slot/compose.yml" \
             up -d --remove-orphans </dev/null
           # Images of earlier deploys: rootless Docker has no automatic cleanup.
           docker image prune -af </dev/null
