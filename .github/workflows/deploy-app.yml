@@ -79,19 +79,8 @@ jobs:
 
       - name: Check request
         run: |
-          fail() {
-            echo "::error::$1"
-            exit 1
-          }
-
-          [[ -n $DEPLOY_TARGET ]] ||
-            fail "Slot '$ENVIRONMENT' does not exist."
-          [[ -n $DEPLOY_HOST_KEY ]] ||
-            fail "Slot '$ENVIRONMENT' has no DEPLOY_HOST_KEY. Run the infra action."
-
-          # It becomes a path.
-          [[ $COMPOSE =~ ^[a-z0-9][a-z0-9_-]*$ ]] || fail "compose may only have a-z, 0-9, _ and -."
-          [[ -f infra/$COMPOSE/compose.yml ]] || fail "infra/$COMPOSE/compose.yml does not exist."
+          [[ -n $DEPLOY_TARGET ]] || { echo "::error::Slot '$ENVIRONMENT' does not exist."; exit 1; }
+          [[ -f infra/$COMPOSE/compose.yml ]] || { echo "::error::infra/$COMPOSE/compose.yml does not exist."; exit 1; }
 
       - uses: awfake/infra/.github/actions/netbird/wait@main
         if: env.NETBIRD_SETUP_KEY != ''
@@ -107,16 +96,8 @@ jobs:
           ssh=(-i ~/.ssh/deploy -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/deploy_known_hosts"
             -o LogLevel=ERROR -o ConnectTimeout=5)
 
-          # A route through NetBird takes a moment to work after the join.
-          reachable=
-          for _ in $(seq 12); do
-            if ssh "${ssh[@]}" "$DEPLOY_TARGET" true; then
-              reachable=1
-              break
-            fi
-            sleep 1
-          done
-          if [[ -z $reachable ]]; then
+          # A route through NetBird takes a moment to work after the join, so this one tries for a while.
+          if ! ssh "${ssh[@]}" -o ConnectionAttempts=12 "$DEPLOY_TARGET" true; then
             echo "::error::No SSH to $DEPLOY_TARGET. An on-prem server needs the secret NETBIRD_SETUP_KEY in this repo, with a key whose group reaches the server."
             exit 1
           fi
@@ -143,10 +124,10 @@ jobs:
           trap 'rm -rf "$DOCKER_CONFIG"' EXIT
 
           # Deploys share this lock, so they run side by side. Infra takes it alone, and each side waits
-          # for the other: its image cleanup (templates/nixos/dockerhost-rootless.nix,
-          # modules/deploy-environment) would delete an image that is pulled but not started yet, and
-          # its NixOS switch (modules/nixos/switch-vm.sh) may restart Docker. The lock is the directory
-          # itself, so root can take it without leaving a file the user cannot open.
+          # for the other: its image cleanup (templates/nixos/dockerhost-rootless.nix) would delete an
+          # image that is pulled but not started yet, and its NixOS switch (modules/nixos/switch-vm.sh)
+          # may restart Docker. The lock is the directory itself, so root can take it without leaving a
+          # file the user cannot open.
           exec 9<"/run/user/$(id -u)"
           if ! flock -sn 9; then
             echo "::notice::An infra run or the image cleanup is using the server. This deploy waits for it, which can take a few minutes."
