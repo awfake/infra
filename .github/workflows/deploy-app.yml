@@ -39,9 +39,9 @@ jobs:
 
       - name: Build and push image
         env:
-          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           # The label links a new package to the app repo. Without it, the token cannot push to the
           # package once it exists. BuildKit adds a provenance manifest by default, which the
           # registry lists as a second, untagged version on every push.
@@ -53,7 +53,6 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
-    # One deploy to a slot at a time.
     concurrency:
       group: deploy-${{ inputs.environment }}
     permissions:
@@ -61,12 +60,11 @@ jobs:
       packages: read
     env:
       ENVIRONMENT: ${{ inputs.environment }}
-      # The compose project name.
-      SLOT: ${{ vars.DEPLOY_SLOT }}
       COMPOSE: ${{ inputs.compose }}
-      TARGET: ${{ vars.DEPLOY_TARGET }}
-      HOST_KEY: ${{ vars.DEPLOY_HOST_KEY }}
-      PORT: ${{ vars.DEPLOY_PORT }}
+      DEPLOY_SLOT: ${{ vars.DEPLOY_SLOT }}
+      DEPLOY_TARGET: ${{ vars.DEPLOY_TARGET }}
+      DEPLOY_HOST_KEY: ${{ vars.DEPLOY_HOST_KEY }}
+      DEPLOY_PORT: ${{ vars.DEPLOY_PORT }}
       # Only servers on the on-prem LAN need NetBird. "secrets" cannot be used in a step's "if".
       NETBIRD_SETUP_KEY: ${{ secrets.NETBIRD_SETUP_KEY }}
     steps:
@@ -86,9 +84,9 @@ jobs:
             exit 1
           }
 
-          [[ -n $TARGET ]] ||
+          [[ -n $DEPLOY_TARGET ]] ||
             fail "Slot '$ENVIRONMENT' does not exist."
-          [[ -n $HOST_KEY ]] ||
+          [[ -n $DEPLOY_HOST_KEY ]] ||
             fail "Slot '$ENVIRONMENT' has no DEPLOY_HOST_KEY. Run the infra action."
 
           # It becomes a path.
@@ -100,40 +98,40 @@ jobs:
 
       - name: Deploy
         env:
-          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          install -m 600 -D /dev/stdin ~/.ssh/deploy <<<"$KEY"
+          install -m 600 -D /dev/stdin ~/.ssh/deploy <<<"$DEPLOY_SSH_KEY"
           # Only the VM that infra made has this host key, so nothing else can take the deploy.
-          echo "${TARGET#*@} $HOST_KEY" >~/.ssh/deploy_known_hosts
+          echo "${DEPLOY_TARGET#*@} $DEPLOY_HOST_KEY" >~/.ssh/deploy_known_hosts
           ssh=(-i ~/.ssh/deploy -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/deploy_known_hosts"
             -o LogLevel=ERROR -o ConnectTimeout=5)
 
           # A route through NetBird takes a moment to work after the join.
           reachable=
           for _ in $(seq 12); do
-            if ssh "${ssh[@]}" "$TARGET" true; then
+            if ssh "${ssh[@]}" "$DEPLOY_TARGET" true; then
               reachable=1
               break
             fi
             sleep 1
           done
           if [[ -z $reachable ]]; then
-            echo "::error::No SSH to $TARGET. An on-prem server needs the secret NETBIRD_SETUP_KEY in this repo, with a key whose group reaches the server."
+            echo "::error::No SSH to $DEPLOY_TARGET. An on-prem server needs the secret NETBIRD_SETUP_KEY in this repo, with a key whose group reaches the server."
             exit 1
           fi
 
           # The VM pulls with this job's login, which can only read this repo's packages. The user's
           # runtime directory is in memory, and the script below deletes the login after the pull.
-          auth_dir="/run/user/\$(id -u)/deploy-auth/$SLOT"
-          auth=$(printf '%s' "$GITHUB_ACTOR:$TOKEN" | base64 -w0)
-          ssh "${ssh[@]}" "$TARGET" \
-            "mkdir -p compose/$SLOT && mkdir -p -m 700 $auth_dir && cat >$auth_dir/config.json" \
+          auth_dir="/run/user/\$(id -u)/deploy-auth/$DEPLOY_SLOT"
+          auth=$(printf '%s' "$GITHUB_ACTOR:$GITHUB_TOKEN" | base64 -w0)
+          ssh "${ssh[@]}" "$DEPLOY_TARGET" \
+            "mkdir -p compose/$DEPLOY_SLOT && mkdir -p -m 700 $auth_dir && cat >$auth_dir/config.json" \
             <<<"{\"auths\":{\"ghcr.io\":{\"auth\":\"$auth\"}}}"
 
-          scp "${ssh[@]}" "infra/$COMPOSE/compose.yml" "$TARGET:compose/$SLOT/compose.yml"
+          scp "${ssh[@]}" "infra/$COMPOSE/compose.yml" "$DEPLOY_TARGET:compose/$DEPLOY_SLOT/compose.yml"
 
-          ssh "${ssh[@]}" "$TARGET" bash -s -- "$SLOT" "$GITHUB_SHA" "$PORT" <<'EOF'
+          ssh "${ssh[@]}" "$DEPLOY_TARGET" bash -s -- "$DEPLOY_SLOT" "$GITHUB_SHA" "$DEPLOY_PORT" <<'EOF'
           set -euo pipefail
           slot=$1
           tag=$2

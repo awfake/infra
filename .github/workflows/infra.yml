@@ -53,8 +53,8 @@ jobs:
       - name: Set up root access to the VMs
         if: github.event_name != 'pull_request'
         env:
-          KEY: ${{ secrets.ROOT_SSH_KEY }}
-        run: install -m 600 -D /dev/stdin ~/.ssh/id_ed25519 <<< "$KEY"
+          ROOT_SSH_KEY: ${{ secrets.ROOT_SSH_KEY }}
+        run: install -m 600 -D /dev/stdin ~/.ssh/id_ed25519 <<< "$ROOT_SSH_KEY"
 
       # modules/deploy-environment writes each server's address and deploy key to its app repos.
       - uses: actions/create-github-app-token@v2
