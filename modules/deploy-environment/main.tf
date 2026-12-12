@@ -1,5 +1,6 @@
 # Lets app repositories deploy to the slots of a VM. A slot is one compose project on the VM and one
-# GitHub environment of its app repo, which gets the VM's address, its deploy key and the slot's port.
+# GitHub environment of its app repo, <server>-<slot>, which gets the VM's address, its deploy key and
+# the slot's name and port.
 # deploy-app.yml reads them, so the app deploys over SSH from its own workflow run. What is not a slot
 # does not run.
 
@@ -23,12 +24,18 @@ variable "host" {
   })
 }
 
+variable "server" {
+  description = "The server's name. It starts the name of each environment, so servers cannot share one."
+  type        = string
+}
+
 variable "slots" {
   description = "deploy.slots of the server's configuration.nix, see templates/nixos/dockerhost-rootless.nix."
   type = map(object({
     repo      = string
     port      = number
-    protected = bool
+    tags      = string
+    reviewers = list(string)
   }))
 
   validation {
@@ -37,18 +44,38 @@ variable "slots" {
   }
 }
 
+data "github_user" "reviewer" {
+  for_each = toset(flatten([for slot in var.slots : slot.reviewers]))
+  username = each.key
+}
+
 resource "github_repository_environment" "this" {
   for_each    = var.slots
   repository  = each.value.repo
-  environment = each.key
+  environment = "${var.server}-${each.key}"
 
-  dynamic "deployment_branch_policy" {
-    for_each = each.value.protected ? [1] : []
+  dynamic "reviewers" {
+    for_each = length(each.value.reviewers) > 0 ? [1] : []
     content {
-      protected_branches     = true
-      custom_branch_policies = false
+      users = [for login in each.value.reviewers : data.github_user.reviewer[login].id]
     }
   }
+
+  # Without the policy below, this lets nothing deploy.
+  dynamic "deployment_branch_policy" {
+    for_each = each.value.tags != null ? [1] : []
+    content {
+      protected_branches     = false
+      custom_branch_policies = true
+    }
+  }
+}
+
+resource "github_repository_environment_deployment_policy" "tags" {
+  for_each    = { for name, slot in var.slots : name => slot if slot.tags != null }
+  repository  = each.value.repo
+  environment = github_repository_environment.this[each.key].environment
+  tag_pattern = each.value.tags
 }
 
 resource "github_actions_environment_secret" "key" {
@@ -65,6 +92,14 @@ resource "github_actions_environment_variable" "target" {
   environment   = github_repository_environment.this[each.key].environment
   variable_name = "DEPLOY_TARGET"
   value         = nonsensitive("${var.host.user}@${var.host.host}")
+}
+
+resource "github_actions_environment_variable" "slot" {
+  for_each      = var.slots
+  repository    = each.value.repo
+  environment   = github_repository_environment.this[each.key].environment
+  variable_name = "DEPLOY_SLOT"
+  value         = each.key
 }
 
 resource "github_actions_environment_variable" "port" {

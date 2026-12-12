@@ -2,16 +2,16 @@
 # slots over SSH. Called from app repositories: "github", "vars" and "secrets" here are the calling
 # repository's.
 #
-# A slot is a GitHub environment of the app repo. Infra gives it the server's address and key, and the
-# slot's port (DEPLOY_TARGET, DEPLOY_SSH_KEY, DEPLOY_PORT, see modules/deploy-environment). GitHub
-# records each deploy in that environment.
+# A slot is a GitHub environment of the app repo, <server>-<slot>. Infra gives it the server's address
+# and key, and the slot's name and port (DEPLOY_TARGET, DEPLOY_SSH_KEY, DEPLOY_SLOT, DEPLOY_PORT, see
+# modules/deploy-environment). GitHub records each deploy in that environment.
 name: deploy-app
 
 on:
   workflow_call:
     inputs:
       environment:
-        description: The slot, from deploy.slots of its server's configuration.nix in infra. It is the compose project name.
+        description: <server>-<slot>, from deploy.slots of the server's configuration.nix in infra.
         type: string
         required: true
       compose:
@@ -60,7 +60,9 @@ jobs:
       contents: read
       packages: read
     env:
-      SLOT: ${{ inputs.environment }}
+      ENVIRONMENT: ${{ inputs.environment }}
+      # The compose project name.
+      SLOT: ${{ vars.DEPLOY_SLOT }}
       COMPOSE: ${{ inputs.compose }}
       TARGET: ${{ vars.DEPLOY_TARGET }}
       PORT: ${{ vars.DEPLOY_PORT }}
@@ -83,14 +85,12 @@ jobs:
             exit 1
           }
 
-          # These become paths and the compose project name.
-          name='^[a-z0-9][a-z0-9_-]*$'
-          [[ $SLOT =~ $name ]] || fail "environment may only have a-z, 0-9, _ and -."
-          [[ $COMPOSE =~ $name ]] || fail "compose may only have a-z, 0-9, _ and -."
-          [[ -f infra/$COMPOSE/compose.yml ]] || fail "infra/$COMPOSE/compose.yml does not exist."
           # Infra removes projects that are not slots, so a deploy to one would not last.
           [[ -n $TARGET ]] ||
-            fail "Slot '$SLOT' does not exist."
+            fail "Slot '$ENVIRONMENT' does not exist."
+          # It becomes a path.
+          [[ $COMPOSE =~ ^[a-z0-9][a-z0-9_-]*$ ]] || fail "compose may only have a-z, 0-9, _ and -."
+          [[ -f infra/$COMPOSE/compose.yml ]] || fail "infra/$COMPOSE/compose.yml does not exist."
 
       - uses: awfake/infra/.github/actions/netbird/wait@main
         if: env.NETBIRD_SETUP_KEY != ''

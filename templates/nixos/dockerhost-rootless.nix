@@ -10,8 +10,9 @@
 
   options.deploy.slots = lib.mkOption {
     description = ''
-      The compose projects this VM runs. Each one is also a GitHub environment of its app repo, which
-      modules/deploy-environment lets deploy here. What is not a slot does not run.
+      The compose projects this VM runs. Each one is also a GitHub environment of its app repo,
+      <server>-<slot>, which modules/deploy-environment lets deploy here. What is not a slot does not
+      run.
     '';
     default = { };
     type = lib.types.attrsOf (
@@ -25,10 +26,15 @@
             description = "Host port of the app. Its compose.yml publishes it as \${PORT}.";
             type = lib.types.port;
           };
-          protected = lib.mkOption {
-            description = "Let only protected branches of the app repo deploy here.";
-            type = lib.types.bool;
-            default = false;
+          tags = lib.mkOption {
+            description = "Let only tags of the app repo that match this pattern deploy here, for example v*.";
+            type = lib.types.nullOr lib.types.str;
+            default = null;
+          };
+          reviewers = lib.mkOption {
+            description = "GitHub logins. If set, each deploy waits until one of them approves it.";
+            type = lib.types.listOf lib.types.str;
+            default = [ ];
           };
         };
       }

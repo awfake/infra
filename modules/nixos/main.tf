@@ -70,6 +70,7 @@ locals {
 module "deploy" {
   source = "../deploy-environment"
   count  = local.slots != null ? 1 : 0
+  server = local.server
   slots  = local.slots
   host   = var.vm.connection
 
