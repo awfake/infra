@@ -90,7 +90,7 @@ jobs:
           [[ -f infra/$COMPOSE/compose.yml ]] || fail "infra/$COMPOSE/compose.yml does not exist."
           # Infra removes projects that are not slots, so a deploy to one would not last.
           [[ -n $TARGET ]] ||
-            fail "$SLOT is not a slot: add it to deploy.slots of a server in infra and run its workflow."
+            fail "Slot '$SLOT' does not exist."
 
       - uses: awfake/infra/.github/actions/netbird/wait@main
         if: env.NETBIRD_SETUP_KEY != ''
