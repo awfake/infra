@@ -37,18 +37,20 @@ data "external" "system" {
     flake  = local.flake
     server = local.server
   }
+}
+
+resource "terraform_data" "switch" {
+  triggers_replace = [data.external.system.result.path, var.vm.connection.id]
 
   lifecycle {
-    # The VM's image and its system must be for the same provider.
+    # The VM's image and its system must be for the same provider. Not on the data source: a
+    # condition there that reads the VM delays the evaluation to apply whenever the VM changes, and
+    # the plan needs the slots.
     precondition {
       condition     = strcontains(file("${path.root}/configuration.nix"), "templates/${var.vm.template}/configuration.nix")
       error_message = "The server's configuration.nix must import templates/${var.vm.template}/configuration.nix."
     }
   }
-}
-
-resource "terraform_data" "switch" {
-  triggers_replace = [data.external.system.result.path, var.vm.connection.id]
 
   provisioner "local-exec" {
     environment = {
