@@ -11,6 +11,13 @@
   };
   # Only CI logs in as root, to switch the VM to a new configuration.
   users.users.root.openssh.authorizedKeys.keyFiles = [ ./root-key.pub ];
+  # modules/nixos gives each VM its host key. cloud-init would replace it whenever it takes the VM
+  # for a new instance (Proxmox derives the instance ID from the VM's cloud-init settings), and deploys
+  # would then refuse the VM.
+  services.cloud-init.settings = {
+    ssh_deletekeys = false;
+    ssh_genkeytypes = [ ];
+  };
   security.sudo.enable = false;
 
   # modules/nixos boots a new kernel once only (grub-reboot), with the running system as the saved

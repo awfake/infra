@@ -3,6 +3,7 @@
 # Plans or applies the given servers (default: all), and destroys the VMs of servers deleted since
 # <base-commit>.
 # Plans don't lock the state, so they can run beside an apply. ALLOW_REPLACE=true lets apply replace VMs.
+# REPLACE="<server dir>:<address> ..." makes those resources again, for example to repair a VM.
 set -euo pipefail
 
 action=$1
@@ -47,7 +48,11 @@ replaced="$vms"' | select(.change.actions | index("delete")) | .address'
 for dir in "${dirs[@]}"; do
   dir=${dir%/}
   echo "::group::$dir"
-  scripts/tofu.sh "$dir" "${plan[@]}"
+  replace_args=()
+  for r in ${REPLACE:-}; do
+    if [[ ${r%%:*} == "$dir" ]]; then replace_args+=("-replace=${r#*:}"); fi
+  done
+  scripts/tofu.sh "$dir" "${plan[@]}" "${replace_args[@]}"
   json=$(scripts/tofu.sh "$dir" show -json tfplan)
   shrunk=$(jq -r "$shrunk_disks" <<<"$json")
   if [[ -n $shrunk ]]; then

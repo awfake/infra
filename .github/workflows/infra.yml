@@ -9,6 +9,10 @@ on:
         description: Let the apply replace VMs. Replacing a VM wipes its disk.
         type: boolean
         default: false
+      replace:
+        description: "Resources to make again, space-separated <server dir>:<address>, e.g. servers/ri-www-dev:module.nixos.terraform_data.host_key"
+        type: string
+        default: ""
 
 # Applies share one queue with template builds, so they never run at the same time. Deploys run in
 # the app repos, outside this queue: they share a lock on the VM with modules/deploy-environment and
@@ -74,6 +78,7 @@ jobs:
           # On a manual run nothing was deleted, so the base is the current commit.
           BASE: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
           ALLOW_REPLACE: ${{ inputs.allow_replace }}
+          REPLACE: ${{ inputs.replace }}
           # For the github provider.
           GITHUB_TOKEN: ${{ steps.app-repos.outputs.token }}
           GITHUB_OWNER: ${{ github.repository_owner }}
