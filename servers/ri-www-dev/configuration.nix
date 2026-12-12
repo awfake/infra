@@ -5,10 +5,6 @@
   ];
 
   deploy.slots = {
-    dev1 = {
-      repo = "ri-www";
-      port = 8080;
-    };
     dev2 = {
       repo = "ri-www";
       port = 8081;
