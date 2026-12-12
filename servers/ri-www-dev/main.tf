@@ -12,18 +12,19 @@ module "nixos" {
   vm     = module.vm
 }
 
-module "deploy-devs" {
-  source      = "../../modules/deploy-environment"
-  repo        = "ri-www"
-  environment = "dev"
-  slots       = { dev1 = 8080, dev2 = 8081, dev3 = 8082, dev4 = 8083 }
-  host        = module.nixos.connection
+# The staging environment stays the same one in GitHub. Without these, tofu deletes it while it
+# creates it again, and the new secret and variables fail with 404.
+moved {
+  from = module.deploy-staging.github_repository_environment.this
+  to   = module.nixos.module.deploy[0].github_repository_environment.this["staging"]
 }
 
-module "deploy-staging" {
-  source      = "../../modules/deploy-environment"
-  repo        = "ri-www"
-  environment = "staging"
-  slots       = { staging = 8080 }
-  host        = module.nixos.connection
+moved {
+  from = module.deploy-staging.github_actions_environment_secret.key
+  to   = module.nixos.module.deploy[0].github_actions_environment_secret.key["staging"]
+}
+
+moved {
+  from = module.deploy-staging.github_actions_environment_variable.target
+  to   = module.nixos.module.deploy[0].github_actions_environment_variable.target["staging"]
 }

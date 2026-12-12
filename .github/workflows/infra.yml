@@ -54,7 +54,7 @@ jobs:
           KEY: ${{ secrets.ROOT_SSH_KEY }}
         run: install -m 600 -D /dev/stdin ~/.ssh/id_ed25519 <<< "$KEY"
 
-      # modules/deploy-environment writes each server's address and deploy key to its app repo.
+      # modules/deploy-environment writes each server's address and deploy key to its app repos.
       - uses: actions/create-github-app-token@v2
         id: app-repos
         with:

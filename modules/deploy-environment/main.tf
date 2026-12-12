@@ -1,6 +1,7 @@
-# Lets an app repository deploy to the slots of a VM: gives the repo's GitHub environment the VM's
-# address, its deploy key and the slots. deploy-app.yml reads them, so the app deploys over SSH from
-# its own workflow run. A slot is one compose project; what is not a slot here does not run.
+# Lets app repositories deploy to the slots of a VM. A slot is one compose project on the VM and one
+# GitHub environment of its app repo, which gets the VM's address, its deploy key and the slot's port.
+# deploy-app.yml reads them, so the app deploys over SSH from its own workflow run. What is not a slot
+# does not run.
 
 terraform {
   required_providers {
@@ -11,18 +12,8 @@ terraform {
   }
 }
 
-variable "repo" {
-  description = "The app repository's name, without the owner."
-  type        = string
-}
-
-variable "environment" {
-  description = "GitHub environment of the app repo: dev, prod, ... Apps pass it to deploy-app.yml."
-  type        = string
-}
-
 variable "host" {
-  description = "The `connection` output of the nixos module."
+  description = "The VM's `connection` output."
   sensitive   = true
   type = object({
     id          = string
@@ -33,8 +24,12 @@ variable "host" {
 }
 
 variable "slots" {
-  description = "The compose projects the app may run on the VM, each with its host port: { <slot> = <port> }."
-  type        = map(number)
+  description = "deploy.slots of the server's configuration.nix, see templates/nixos/dockerhost-rootless.nix."
+  type = map(object({
+    repo      = string
+    port      = number
+    protected = bool
+  }))
 
   validation {
     condition     = alltrue([for s in keys(var.slots) : can(regex("^[a-z0-9][a-z0-9_-]*$", s))])
@@ -42,18 +37,13 @@ variable "slots" {
   }
 }
 
-variable "protected" {
-  description = "Let only protected branches of the app repo deploy here."
-  type        = bool
-  default     = false
-}
-
 resource "github_repository_environment" "this" {
-  repository  = var.repo
-  environment = var.environment
+  for_each    = var.slots
+  repository  = each.value.repo
+  environment = each.key
 
   dynamic "deployment_branch_policy" {
-    for_each = var.protected ? [1] : []
+    for_each = each.value.protected ? [1] : []
     content {
       protected_branches     = true
       custom_branch_policies = false
@@ -62,30 +52,33 @@ resource "github_repository_environment" "this" {
 }
 
 resource "github_actions_environment_secret" "key" {
-  repository  = var.repo
-  environment = github_repository_environment.this.environment
+  for_each    = var.slots
+  repository  = each.value.repo
+  environment = github_repository_environment.this[each.key].environment
   secret_name = "DEPLOY_SSH_KEY"
   value       = var.host.private_key
 }
 
 resource "github_actions_environment_variable" "target" {
-  repository    = var.repo
-  environment   = github_repository_environment.this.environment
+  for_each      = var.slots
+  repository    = each.value.repo
+  environment   = github_repository_environment.this[each.key].environment
   variable_name = "DEPLOY_TARGET"
   value         = nonsensitive("${var.host.user}@${var.host.host}")
 }
 
-resource "github_actions_environment_variable" "slots" {
-  repository    = var.repo
-  environment   = github_repository_environment.this.environment
-  variable_name = "DEPLOY_SLOTS"
-  value         = jsonencode(var.slots)
+resource "github_actions_environment_variable" "port" {
+  for_each      = var.slots
+  repository    = each.value.repo
+  environment   = github_repository_environment.this[each.key].environment
+  variable_name = "DEPLOY_PORT"
+  value         = each.value.port
 }
 
-# Stops every compose project on the VM that is not a slot: a removed slot, or one deployed around
-# deploy-app.yml. Runs when the slots change, rather than as a destroy provisioner of each slot: that
-# one would need the connection in the state, and would stop the app whenever the connection changes.
-resource "terraform_data" "stop_other_projects" {
+# Removes every compose project on the VM that is not a slot, with its volumes: a removed slot, or one
+# deployed around deploy-app.yml. Runs when the slots change, rather than as a destroy provisioner of
+# each slot: that one would also run when a slot's resource is only replaced.
+resource "terraform_data" "remove_other_projects" {
   triggers_replace = [keys(var.slots), var.host.id]
 
   connection {
@@ -102,9 +95,39 @@ resource "terraform_data" "stop_other_projects" {
       export DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock
       for project in $(docker compose ls -aq); do
         case ' ${join(" ", keys(var.slots))} ' in *" $project "*) continue ;; esac
-        docker compose -p "$project" down
+        docker compose -p "$project" down -v
         rm -rf "$HOME/compose/$project"
       done
+      docker image prune -af
+    EOT
+    ]
+  }
+}
+
+# Empties the user's Docker when the server stops being a Docker host: NixOS removes Docker then, but
+# not what it ran or stored. Tofu destroys this before it switches the VM, so Docker still runs.
+resource "terraform_data" "docker_data" {
+  # A destroy provisioner can only read its own resource.
+  input = var.host
+
+  connection {
+    type        = "ssh"
+    host        = self.input.host
+    user        = self.input.user
+    private_key = self.input.private_key
+  }
+
+  provisioner "remote-exec" {
+    when = destroy
+    # The VM may be gone already, or about to go with its server.
+    on_failure = continue
+    inline = [<<-EOT
+      set -e
+      export DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock
+      docker ps -aq | xargs -r docker rm -f
+      docker volume prune -af
+      docker system prune -af
+      rm -rf "$HOME/compose"
     EOT
     ]
   }

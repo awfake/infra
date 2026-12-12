@@ -1,27 +1,23 @@
 # Builds an app's image from the commit the workflow runs on, and deploys it to one of the app's
-# servers over SSH. Called from app repositories: "github", "vars" and "secrets" here are the calling
+# slots over SSH. Called from app repositories: "github", "vars" and "secrets" here are the calling
 # repository's.
 #
-# Infra gives the server's address, key and slots to the app repo's GitHub environment (DEPLOY_TARGET,
-# DEPLOY_SSH_KEY, DEPLOY_SLOTS, see modules/deploy-environment). GitHub records each deploy in that
-# environment.
+# A slot is a GitHub environment of the app repo. Infra gives it the server's address and key, and the
+# slot's port (DEPLOY_TARGET, DEPLOY_SSH_KEY, DEPLOY_PORT, see modules/deploy-environment). GitHub
+# records each deploy in that environment.
 name: deploy-app
 
 on:
   workflow_call:
     inputs:
       environment:
-        description: dev, prod, ... The GitHub environment of the server, from its main.tf in infra.
+        description: The slot, from deploy.slots of its server's configuration.nix in infra. It is the compose project name.
         type: string
         required: true
       compose:
         description: dev, staging, prod, ... Deploys infra/<compose>/compose.yml from this repo.
         type: string
         required: true
-      slot:
-        description: Slot on the server, from its main.tf in infra. It is the compose project name. Default is the repo's name.
-        type: string
-        default: ""
       dockerfile:
         type: string
         default: docker/Dockerfile
@@ -59,15 +55,15 @@ jobs:
     environment: ${{ inputs.environment }}
     # One deploy to a slot at a time.
     concurrency:
-      group: deploy-${{ inputs.environment }}-${{ inputs.slot || github.event.repository.name }}
+      group: deploy-${{ inputs.environment }}
     permissions:
       contents: read
       packages: read
     env:
-      SLOT: ${{ inputs.slot || github.event.repository.name }}
+      SLOT: ${{ inputs.environment }}
       COMPOSE: ${{ inputs.compose }}
       TARGET: ${{ vars.DEPLOY_TARGET }}
-      SLOTS: ${{ vars.DEPLOY_SLOTS }}
+      PORT: ${{ vars.DEPLOY_PORT }}
       # Only servers on the on-prem LAN need NetBird. "secrets" cannot be used in a step's "if".
       NETBIRD_SETUP_KEY: ${{ secrets.NETBIRD_SETUP_KEY }}
     steps:
@@ -89,15 +85,12 @@ jobs:
 
           # These become paths and the compose project name.
           name='^[a-z0-9][a-z0-9_-]*$'
-          [[ $SLOT =~ $name ]] || fail "slot may only have a-z, 0-9, _ and -."
+          [[ $SLOT =~ $name ]] || fail "environment may only have a-z, 0-9, _ and -."
           [[ $COMPOSE =~ $name ]] || fail "compose may only have a-z, 0-9, _ and -."
           [[ -f infra/$COMPOSE/compose.yml ]] || fail "infra/$COMPOSE/compose.yml does not exist."
+          # Infra removes projects that are not slots, so a deploy to one would not last.
           [[ -n $TARGET ]] ||
-            fail "This environment has no DEPLOY_TARGET: add the server to infra and run its workflow."
-          # Infra stops projects that are not slots, so a deploy to one would not last.
-          port=$(jq -er --arg slot "$SLOT" '.[$slot]' <<<"$SLOTS") ||
-            fail "The server has no slot $SLOT: add it to the server's main.tf in infra."
-          echo "PORT=$port" >>"$GITHUB_ENV"
+            fail "$SLOT is not a slot: add it to deploy.slots of a server in infra and run its workflow."
 
       - uses: awfake/infra/.github/actions/netbird/wait@main
         if: env.NETBIRD_SETUP_KEY != ''

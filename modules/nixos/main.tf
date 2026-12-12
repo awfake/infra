@@ -60,9 +60,17 @@ resource "terraform_data" "switch" {
   }
 }
 
-# The VM's connection, available only once it runs its system, so apps deploy after that.
-output "connection" {
-  sensitive  = true
-  value      = var.vm.connection
+locals {
+  # deploy.slots of the server's configuration.nix. null if it is not a Docker host.
+  slots = jsondecode(data.external.system.result.slots)
+}
+
+module "deploy" {
+  source = "../deploy-environment"
+  count  = local.slots != null ? 1 : 0
+  slots  = local.slots
+  host   = var.vm.connection
+
+  # Apps deploy only once the VM runs its system.
   depends_on = [terraform_data.switch]
 }
