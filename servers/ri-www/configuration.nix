@@ -8,6 +8,6 @@
     prod = {
       repo = "ri-www";
       port = 8080;
-    }
+    };
   };
 }
