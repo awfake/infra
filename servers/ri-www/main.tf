@@ -28,7 +28,3 @@ module "dns" {
   domains = [for slot in local.slots : slot.domain]
 }
 
-moved {
-  from = module.nixos.module.deploy[0]
-  to   = module.deploy
-}
