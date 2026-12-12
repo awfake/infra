@@ -11,6 +11,7 @@ TOFU_STATE_PASSPHRASE
 
 NETBIRD_MANAGEMENT_URL
 NETBIRD_SETUP_KEY           # for CI runners
+NETBIRD_API_TOKEN           # access token of a NetBird service user with the admin role
 
 PROXMOX_VE_ENDPOINT = https://10.0.227.98:8006/
 # API Token for the `onprem-hypervisor`.

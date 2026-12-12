@@ -11,3 +11,11 @@ module "nixos" {
   source = "../../modules/nixos"
   vm     = module.vm
 }
+
+module "dns" {
+  source = "../../modules/netbird-dns"
+  vm     = module.vm
+  domains = [
+    "ri-www.awfake.internal",
+  ]
+}
