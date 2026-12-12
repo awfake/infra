@@ -20,6 +20,7 @@ module "dns" {
     "dev2.ri-www.awfake.internal",
     "dev3.ri-www.awfake.internal",
     "dev4.ri-www.awfake.internal",
+    "dev5.ri-www.awfake.internal",
     "staging.ri-www.awfake.internal",
   ]
 }

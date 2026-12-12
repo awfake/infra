@@ -23,6 +23,10 @@
       repo = "ri-www";
       port = 8083;
     };
+    dev5 = {
+      repo = "ri-www";
+      port = 8085;
+    };
     staging = {
       repo = "ri-www";
       port = 8084;
@@ -34,6 +38,7 @@
     "dev2.ri-www.awfake.internal" = config.deploy.slots.dev2.port;
     "dev3.ri-www.awfake.internal" = config.deploy.slots.dev3.port;
     "dev4.ri-www.awfake.internal" = config.deploy.slots.dev4.port;
+    "dev5.ri-www.awfake.internal" = config.deploy.slots.dev5.port;
     "staging.ri-www.awfake.internal" = config.deploy.slots.staging.port;
   };
 }
