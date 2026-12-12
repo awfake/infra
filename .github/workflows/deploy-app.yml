@@ -137,6 +137,8 @@ jobs:
           # </dev/null: bash reads this script from stdin, and docker must not read the rest of it.
           # Restarts after the deploy use the images already pulled, so they need no login.
           # compose.yml picks the image with ${IMAGE_TAG} and publishes ${PORT}.
+          # --wait: fails the deploy if a service with a healthcheck does not get healthy. Without a
+          # healthcheck it checks nothing: a container that restarts in a loop still passes.
           IMAGE_TAG=$tag PORT=$port docker compose -p "$slot" -f "compose/$slot/compose.yml" \
-            up -d --remove-orphans </dev/null
+            up -d --remove-orphans --wait --wait-timeout 30 </dev/null
           EOF
