@@ -1,0 +1,12 @@
+{
+  "dev1": {
+    "repo": "ri-www",
+    "port": 8080,
+    "domain": "dev1.ri-www.awfake.internal"
+  },
+  "staging": {
+    "repo": "ri-www",
+    "port": 8084,
+    "domain": "staging.ri-www.awfake.internal"
+  }
+}

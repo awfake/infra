@@ -4,14 +4,14 @@
 #
 # A slot is a GitHub environment of the app repo, <server>-<slot>. Infra gives it the server's address
 # and keys, and the slot's name and port (DEPLOY_TARGET, DEPLOY_HOST_KEY, DEPLOY_SSH_KEY, DEPLOY_SLOT,
-# DEPLOY_PORT, see modules/deploy-environment). GitHub records each deploy in that environment.
+# DEPLOY_PORT, see modules/nixos-dockerhost-slot). GitHub records each deploy in that environment.
 name: deploy-app
 
 on:
   workflow_call:
     inputs:
       environment:
-        description: <server>-<slot>, from deploy.slots of the server's configuration.nix in infra.
+        description: <server>-<slot>, from the server's slots.json in infra.
         type: string
         required: true
       compose:

@@ -1,0 +1,9 @@
+{
+  "prod": {
+    "repo": "ri-www",
+    "port": 8080,
+    "domain": "ri-www.awfake.internal",
+    "tags": "v*",
+    "reviewers": ["adamwych"]
+  }
+}

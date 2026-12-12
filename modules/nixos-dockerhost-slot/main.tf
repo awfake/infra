@@ -14,55 +14,68 @@ terraform {
 }
 
 variable "host" {
-  description = "The VM's `connection` output."
+  description = "The NixOS module's `connection` output."
   sensitive   = true
   type = object({
     id          = string
     host        = string
     user        = string
     private_key = string
+    host_key    = string
   })
 }
 
-variable "host_key" {
-  description = "The VM's public SSH host key."
-  type        = string
-}
-
-variable "server" {
-  description = "The server's name. It starts the name of each environment, so servers cannot share one."
-  type        = string
-}
-
 variable "slots" {
-  description = "deploy.slots of the server's configuration.nix, see templates/nixos/dockerhost-rootless.nix."
+  description = "The compose projects this VM runs, by name: the server's slots.json."
   type = map(object({
-    repo      = string
-    port      = number
-    tags      = string
-    reviewers = list(string)
+    # The app repository's name, without the owner.
+    repo = string
+    # Host port of the app. Its compose.yml publishes it as $${PORT}.
+    port = number
+    # Let only tags of the app repo that match this pattern deploy here, for example v*.
+    tags = optional(string)
+    # Where the VM's reverse proxy serves the app. Read by the server's main.tf and configuration.nix.
+    domain = string
+    # GitHub logins. If set, each deploy waits until one of them approves it.
+    reviewers = optional(list(string), [])
   }))
 
   validation {
     condition     = alltrue([for s in keys(var.slots) : can(regex("^[a-z0-9][a-z0-9_-]*$", s))])
     error_message = "Slot names may only have a-z, 0-9, _ and -."
   }
+
+  validation {
+    condition     = length(distinct([for s in var.slots : s.port])) == length(var.slots)
+    error_message = "Each slot needs its own port."
+  }
+
+  validation {
+    condition     = alltrue([for s in var.slots : s.port >= 1024 && s.port <= 65535])
+    error_message = "Rootless Docker cannot use ports below 1024."
+  }
 }
 
-variable "reviewer_ids" {
-  description = "GitHub user ID of each login in the slots' reviewers."
-  type        = map(string)
+locals {
+  # The server directory is the tofu root. It starts the name of each environment, so servers cannot
+  # share one.
+  server = basename(abspath(path.root))
+}
+
+data "github_user" "reviewer" {
+  for_each = toset(flatten([for slot in var.slots : slot.reviewers]))
+  username = each.key
 }
 
 resource "github_repository_environment" "this" {
   for_each    = var.slots
   repository  = each.value.repo
-  environment = "${var.server}-${each.key}"
+  environment = "${local.server}-${each.key}"
 
   dynamic "reviewers" {
     for_each = length(each.value.reviewers) > 0 ? [1] : []
     content {
-      users = [for login in each.value.reviewers : var.reviewer_ids[login]]
+      users = [for login in each.value.reviewers : data.github_user.reviewer[login].id]
     }
   }
 
@@ -104,7 +117,7 @@ resource "github_actions_environment_variable" "host_key" {
   repository    = each.value.repo
   environment   = github_repository_environment.this[each.key].environment
   variable_name = "DEPLOY_HOST_KEY"
-  value         = var.host_key
+  value         = nonsensitive(var.host.host_key)
 }
 
 resource "github_actions_environment_variable" "slot" {
@@ -134,7 +147,7 @@ resource "terraform_data" "remove_other_projects" {
     host        = var.host.host
     user        = var.host.user
     private_key = var.host.private_key
-    host_key    = var.host_key
+    host_key    = var.host.host_key
     timeout     = "30s"
   }
 

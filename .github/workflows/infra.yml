@@ -15,7 +15,7 @@ on:
         default: ""
 
 # Applies share one queue with template builds, so they never run at the same time. Deploys run in
-# the app repos, outside this queue: they share a lock on the VM with modules/deploy-environment and
+# the app repos, outside this queue: they share a lock on the VM with modules/nixos-dockerhost-slot and
 # modules/nixos/switch-vm.sh.
 # Without queue: max, GitHub cancels a waiting run when another one joins the group.
 concurrency:
@@ -62,7 +62,7 @@ jobs:
           ROOT_SSH_KEY: ${{ secrets.ROOT_SSH_KEY }}
         run: install -m 600 -D /dev/stdin ~/.ssh/id_ed25519 <<< "$ROOT_SSH_KEY"
 
-      # modules/deploy-environment writes each server's address and deploy key to its app repos.
+      # modules/nixos-dockerhost-slot writes each server's address and deploy key to its app repos.
       - uses: actions/create-github-app-token@v2
         id: app-repos
         with:

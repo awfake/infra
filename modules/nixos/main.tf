@@ -7,10 +7,6 @@ terraform {
     external = {
       source = "hashicorp/external"
     }
-    github = {
-      source  = "integrations/github"
-      version = "6.13.0"
-    }
   }
 }
 
@@ -49,7 +45,7 @@ resource "terraform_data" "switch" {
   lifecycle {
     # The VM's image and its system must be for the same provider. Not on the data source: a
     # condition there that reads the VM delays the evaluation to apply whenever the VM changes, and
-    # the plan needs the slots.
+    # the plan would not show the new system.
     precondition {
       condition     = strcontains(file("${path.root}/configuration.nix"), "templates/${var.vm.template}/configuration.nix")
       error_message = "The server's configuration.nix must import templates/${var.vm.template}/configuration.nix."
@@ -91,28 +87,9 @@ resource "terraform_data" "host_key" {
   depends_on = [terraform_data.switch]
 }
 
-locals {
-  # deploy.slots of the server's configuration.nix. null if it is not a Docker host.
-  slots = jsondecode(data.external.system.result.slots)
-}
-
-# Not in the deploy module: its depends_on would delay the lookup to apply whenever the system
-# changes, and the plan would not show the reviewers.
-data "github_user" "reviewer" {
-  for_each = toset(try(flatten([for slot in local.slots : slot.reviewers]), []))
-  username = each.key
-}
-
-module "deploy" {
-  source = "../deploy-environment"
-  count  = local.slots != null ? 1 : 0
-  server = local.server
-  slots  = local.slots
-  host   = var.vm.connection
-
-  host_key     = trimspace(tls_private_key.host.public_key_openssh)
-  reviewer_ids = { for login, user in data.github_user.reviewer : login => user.id }
-
-  # Apps deploy only once the VM runs its system and has its host key.
+# For what must wait until the VM runs its system and has its host key, like app deploys.
+output "connection" {
+  sensitive  = true
+  value      = merge(var.vm.connection, { host_key = trimspace(tls_private_key.host.public_key_openssh) })
   depends_on = [terraform_data.host_key]
 }
