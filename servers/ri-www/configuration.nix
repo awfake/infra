@@ -1,7 +1,9 @@
+{ config, ... }:
 {
   imports = [
     ../../templates/nixos-onprem/configuration.nix
     ../../templates/nixos/dockerhost-rootless.nix
+    ../../templates/nixos/reverse-proxy.nix
   ];
 
   deploy.slots = {
@@ -11,5 +13,9 @@
       tags = "v*";
       reviewers = [ "adamwych" ];
     };
+  };
+
+  reverseProxy.domains = {
+    "ri-www.awfake.internal" = config.deploy.slots.prod.port;
   };
 }
