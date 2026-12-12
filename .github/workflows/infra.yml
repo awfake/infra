@@ -10,7 +10,9 @@ on:
         type: boolean
         default: false
 
-# Applies share one queue with deploys and template builds, so they never run at the same time.
+# Applies share one queue with template builds, so they never run at the same time. Deploys run in
+# the app repos, outside this queue: they share a lock on the VM with modules/deploy-environment and
+# modules/nixos/switch-vm.sh.
 # Without queue: max, GitHub cancels a waiting run when another one joins the group.
 concurrency:
   group: ${{ github.event_name == 'pull_request' && format('infra-pr-{0}', github.event.number) || 'infra' }}

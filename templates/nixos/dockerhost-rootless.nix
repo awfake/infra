@@ -23,8 +23,8 @@
             type = lib.types.str;
           };
           port = lib.mkOption {
-            description = "Host port of the app. Its compose.yml publishes it as \${PORT}.";
-            type = lib.types.port;
+            description = "Host port of the app. Its compose.yml publishes it as \${PORT}. Rootless Docker cannot use ports below 1024.";
+            type = lib.types.ints.between 1024 65535;
           };
           tags = lib.mkOption {
             description = "Let only tags of the app repo that match this pattern deploy here, for example v*.";
@@ -65,6 +65,26 @@
       isNormalUser = true;
       # Starts the user's Docker, and so the containers, at boot without a login.
       linger = true;
+    };
+
+    # Removes the images of earlier deploys: rootless Docker has no automatic cleanup. A system unit,
+    # so a switch starts its timer; a user unit would wait for the next boot. Takes the lock of
+    # deploy-app.yml alone: a deploy's image has no container between its pull and its start.
+    systemd.services.docker-image-prune = {
+      startAt = "hourly";
+      path = [
+        config.virtualisation.docker.rootless.package
+        pkgs.util-linux
+      ];
+      serviceConfig = {
+        Type = "oneshot";
+        User = "deploy";
+      };
+      script = ''
+        dir=/run/user/$(id -u)
+        export DOCKER_HOST=unix://$dir/docker.sock
+        exec flock "$dir" docker image prune -af
+      '';
     };
 
     # Each provider filters traffic in front of the VM: the on-prem LAN, a cloud firewall.

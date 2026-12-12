@@ -140,11 +140,20 @@ jobs:
           export DOCKER_CONFIG=/run/user/$(id -u)/deploy-auth/$slot
           trap 'rm -rf "$DOCKER_CONFIG"' EXIT
 
+          # Deploys share this lock, so they run side by side. Infra takes it alone, and each side waits
+          # for the other: its image cleanup (templates/nixos/dockerhost-rootless.nix,
+          # modules/deploy-environment) would delete an image that is pulled but not started yet, and
+          # its NixOS switch (modules/nixos/switch-vm.sh) may restart Docker. The lock is the directory
+          # itself, so root can take it without leaving a file the user cannot open.
+          exec 9<"/run/user/$(id -u)"
+          if ! flock -sn 9; then
+            echo "::notice::An infra run or the image cleanup is using the server. This deploy waits for it, which can take a few minutes."
+            flock -s 9
+          fi
+
           # </dev/null: bash reads this script from stdin, and docker must not read the rest of it.
           # Restarts after the deploy use the images already pulled, so they need no login.
           # compose.yml picks the image with ${IMAGE_TAG} and publishes ${PORT}.
           IMAGE_TAG=$tag PORT=$port docker compose -p "$slot" -f "compose/$slot/compose.yml" \
             up -d --remove-orphans </dev/null
-          # Images of earlier deploys: rootless Docker has no automatic cleanup.
-          docker image prune -af </dev/null
           EOF

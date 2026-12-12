@@ -7,6 +7,10 @@ terraform {
     external = {
       source = "hashicorp/external"
     }
+    github = {
+      source  = "integrations/github"
+      version = "6.13.0"
+    }
   }
 }
 
@@ -67,12 +71,21 @@ locals {
   slots = jsondecode(data.external.system.result.slots)
 }
 
+# Not in the deploy module: its depends_on would delay the lookup to apply whenever the system
+# changes, and the plan would not show the reviewers.
+data "github_user" "reviewer" {
+  for_each = toset(try(flatten([for slot in local.slots : slot.reviewers]), []))
+  username = each.key
+}
+
 module "deploy" {
   source = "../deploy-environment"
   count  = local.slots != null ? 1 : 0
   server = local.server
   slots  = local.slots
   host   = var.vm.connection
+
+  reviewer_ids = { for login, user in data.github_user.reviewer : login => user.id }
 
   # Apps deploy only once the VM runs its system.
   depends_on = [terraform_data.switch]

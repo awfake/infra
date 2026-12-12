@@ -44,9 +44,9 @@ variable "slots" {
   }
 }
 
-data "github_user" "reviewer" {
-  for_each = toset(flatten([for slot in var.slots : slot.reviewers]))
-  username = each.key
+variable "reviewer_ids" {
+  description = "GitHub user ID of each login in the slots' reviewers."
+  type        = map(string)
 }
 
 resource "github_repository_environment" "this" {
@@ -57,7 +57,7 @@ resource "github_repository_environment" "this" {
   dynamic "reviewers" {
     for_each = length(each.value.reviewers) > 0 ? [1] : []
     content {
-      users = [for login in each.value.reviewers : data.github_user.reviewer[login].id]
+      users = [for login in each.value.reviewers : var.reviewer_ids[login]]
     }
   }
 
@@ -128,6 +128,10 @@ resource "terraform_data" "remove_other_projects" {
       set -e
       # The user runs its own rootless Docker; non-login SSH sessions don't get DOCKER_HOST set.
       export DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock
+      # Waits for running deploys and holds new ones back (deploy-app.yml shares this lock): a prune
+      # would otherwise delete an image that a deploy has pulled but not started yet.
+      exec 9<"/run/user/$(id -u)"
+      flock -n 9 || { echo "An app deploy or the image cleanup is running on the VM. Waiting for it to end."; flock 9; }
       for project in $(docker compose ls -aq); do
         case ' ${join(" ", keys(var.slots))} ' in *" $project "*) continue ;; esac
         docker compose -p "$project" down -v
@@ -159,6 +163,8 @@ resource "terraform_data" "docker_data" {
     inline = [<<-EOT
       set -e
       export DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock
+      exec 9<"/run/user/$(id -u)"
+      flock -n 9 || { echo "An app deploy or the image cleanup is running on the VM. Waiting for it to end."; flock 9; }
       docker ps -aq | xargs -r docker rm -f
       docker volume prune -af
       docker system prune -af

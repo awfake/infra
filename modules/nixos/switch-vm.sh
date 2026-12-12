@@ -50,11 +50,32 @@ reboot_once() {
   # submenu: the one running now, and what GRUB falls back to if the new one panics.
   grub_env set next_entry=0 saved_entry='1>1'
 
+  # Keeps the lock of lock_deploys after this script ends, until the VM goes down: a waiting deploy
+  # would otherwise start and be cut off. Not forever, in case the reboot does not happen.
+  setsid sleep 300 </dev/null >/dev/null 2>&1 &
+
   systemctl --no-block reboot
+}
+
+# Takes the lock of app deploys (deploy-app.yml) until this script ends: a switch may restart Docker
+# or reboot the VM under a running deploy.
+lock_deploys() {
+  local dir
+  # No user or no runtime directory: not a Docker host, or its Docker does not run yet.
+  dir=/run/user/$(id -u deploy 2>/dev/null) || return 0
+  [[ -d $dir ]] || return 0
+
+  exec 9<"$dir"
+  if ! flock -n 9; then
+    echo "An app deploy or the image cleanup is running on the VM. Waiting for it to end before the switch."
+    flock 9
+  fi
 }
 
 # Cloud-init must finish first: it creates the "deploy" user that the system may take over.
 cloud-init status --wait >/dev/null || true
+
+lock_deploys
 
 nix-env -p "$profile" --set "$system"
 

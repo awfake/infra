@@ -98,7 +98,8 @@ output "template" {
 output "connection" {
   sensitive = true
   value = {
-    # Changes when the VM is replaced, so apps get deployed to the new one.
+    # Changes when the VM is replaced, so the new one gets its system and its slots cleaned up. Apps
+    # are not deployed again: each slot stays empty until its next deploy.
     id          = digitalocean_droplet.this.id
     host        = digitalocean_droplet.this.ipv4_address
     user        = "deploy"
