@@ -94,7 +94,7 @@ jobs:
           # Only the VM that infra made has this host key, so nothing else can take the deploy.
           echo "${DEPLOY_TARGET#*@} $DEPLOY_HOST_KEY" >~/.ssh/deploy_known_hosts
           ssh=(-i ~/.ssh/deploy -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/deploy_known_hosts"
-            -o LogLevel=ERROR -o ConnectTimeout=5)
+            -o LogLevel=ERROR -o ConnectTimeout=1)
 
           # A route through NetBird takes a moment to work after the join, so this one tries for a while.
           if ! ssh "${ssh[@]}" -o ConnectionAttempts=12 "$DEPLOY_TARGET" true; then
