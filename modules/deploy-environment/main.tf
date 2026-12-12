@@ -135,6 +135,7 @@ resource "terraform_data" "remove_other_projects" {
     user        = var.host.user
     private_key = var.host.private_key
     host_key    = var.host_key
+    timeout     = "30s"
   }
 
   provisioner "remote-exec" {
@@ -163,6 +164,7 @@ resource "terraform_data" "docker_data" {
     host        = self.input.host
     user        = self.input.user
     private_key = self.input.private_key
+    timeout     = "30s"
   }
 
   provisioner "remote-exec" {

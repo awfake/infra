@@ -9,6 +9,14 @@
     PasswordAuthentication = false;
     PermitRootLogin = "prohibit-password";
   };
+  # The ed25519 key only: modules/nixos sets that one, and tofu's SSH client fails with "key mismatch"
+  # when the VM also offers an RSA key, which it prefers.
+  services.openssh.hostKeys = [
+    {
+      type = "ed25519";
+      path = "/etc/ssh/ssh_host_ed25519_key";
+    }
+  ];
   # Only CI logs in as root, to switch the VM to a new configuration.
   users.users.root.openssh.authorizedKeys.keyFiles = [ ./root-key.pub ];
   # modules/nixos gives each VM its host key. cloud-init would replace it whenever it takes the VM
