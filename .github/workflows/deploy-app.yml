@@ -103,7 +103,7 @@ jobs:
           install -m 600 -D /dev/stdin ~/.ssh/deploy <<<"$KEY"
           # The host key changes whenever a VM is replaced, and runners keep no known_hosts anyway.
           ssh=(-i ~/.ssh/deploy -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
-            -o LogLevel=ERROR -o ConnectTimeout=10)
+            -o LogLevel=ERROR -o ConnectTimeout=5)
 
           # A route through NetBird takes a moment to work after the join.
           reachable=
@@ -112,7 +112,7 @@ jobs:
               reachable=1
               break
             fi
-            sleep 5
+            sleep 1
           done
           if [[ -z $reachable ]]; then
             echo "::error::No SSH to $TARGET. An on-prem server needs the secret NETBIRD_SETUP_KEY in this repo, with a key whose group reaches the server."
