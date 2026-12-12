@@ -66,6 +66,31 @@ resource "terraform_data" "switch" {
   }
 }
 
+# The VM's SSH host key. Made here rather than by the VM, so that deploys can check that they talk to
+# this VM. A replaced VM gets the same key again.
+resource "tls_private_key" "host" {
+  algorithm = "ED25519"
+}
+
+resource "terraform_data" "host_key" {
+  triggers_replace = [tls_private_key.host.public_key_openssh, var.vm.connection.id]
+
+  # The key the VM has now is not known, so this connection cannot check it.
+  provisioner "local-exec" {
+    environment = {
+      HOST = nonsensitive(var.vm.connection.host)
+      KEY  = tls_private_key.host.private_key_openssh
+    }
+    command = <<-EOT
+      printf '%s\n' "$KEY" | ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR "root@$HOST" \
+        'cd /etc/ssh && rm -f ssh_host_ed25519_key.pub && cat >ssh_host_ed25519_key && systemctl restart sshd.service'
+    EOT
+  }
+
+  # The switch waits for a new VM to boot, and for cloud-init, which makes host keys of its own.
+  depends_on = [terraform_data.switch]
+}
+
 locals {
   # deploy.slots of the server's configuration.nix. null if it is not a Docker host.
   slots = jsondecode(data.external.system.result.slots)
@@ -85,8 +110,9 @@ module "deploy" {
   slots  = local.slots
   host   = var.vm.connection
 
+  host_key     = trimspace(tls_private_key.host.public_key_openssh)
   reviewer_ids = { for login, user in data.github_user.reviewer : login => user.id }
 
-  # Apps deploy only once the VM runs its system.
-  depends_on = [terraform_data.switch]
+  # Apps deploy only once the VM runs its system and has its host key.
+  depends_on = [terraform_data.host_key]
 }

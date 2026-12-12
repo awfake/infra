@@ -49,7 +49,7 @@ DEPLOY_ACCESS_PRIVATE_KEY
    so removing or renaming a slot deletes its data. Removing the `dockerhost-rootless.nix` import
    deletes all of Docker's data.
 2. Run the `infra` action. It creates the VM and, for each slot, an environment in the app repo with
-   `DEPLOY_TARGET`, `DEPLOY_SSH_KEY`, `DEPLOY_SLOT` and `DEPLOY_PORT`.
+   `DEPLOY_TARGET`, `DEPLOY_HOST_KEY`, `DEPLOY_SSH_KEY`, `DEPLOY_SLOT` and `DEPLOY_PORT`.
 3. For an on-prem server: give the app repo (or the environment) the secret `NETBIRD_SETUP_KEY` and
    the variable `NETBIRD_MANAGEMENT_URL`. Use a setup key whose group reaches only this app's VMs.
 4. In the app repo: `infra/<compose>/compose.yml` for each variant (dev, staging, prod, ...), with

@@ -1,6 +1,6 @@
 # Lets app repositories deploy to the slots of a VM. A slot is one compose project on the VM and one
-# GitHub environment of its app repo, <server>-<slot>, which gets the VM's address, its deploy key and
-# the slot's name and port.
+# GitHub environment of its app repo, <server>-<slot>, which gets the VM's address, its host key, its
+# deploy key and the slot's name and port.
 # deploy-app.yml reads them, so the app deploys over SSH from its own workflow run. What is not a slot
 # does not run.
 
@@ -22,6 +22,11 @@ variable "host" {
     user        = string
     private_key = string
   })
+}
+
+variable "host_key" {
+  description = "The VM's public SSH host key."
+  type        = string
 }
 
 variable "server" {
@@ -94,6 +99,14 @@ resource "github_actions_environment_variable" "target" {
   value         = nonsensitive("${var.host.user}@${var.host.host}")
 }
 
+resource "github_actions_environment_variable" "host_key" {
+  for_each      = var.slots
+  repository    = each.value.repo
+  environment   = github_repository_environment.this[each.key].environment
+  variable_name = "DEPLOY_HOST_KEY"
+  value         = var.host_key
+}
+
 resource "github_actions_environment_variable" "slot" {
   for_each      = var.slots
   repository    = each.value.repo
@@ -121,6 +134,7 @@ resource "terraform_data" "remove_other_projects" {
     host        = var.host.host
     user        = var.host.user
     private_key = var.host.private_key
+    host_key    = var.host_key
   }
 
   provisioner "remote-exec" {

@@ -3,8 +3,8 @@
 # repository's.
 #
 # A slot is a GitHub environment of the app repo, <server>-<slot>. Infra gives it the server's address
-# and key, and the slot's name and port (DEPLOY_TARGET, DEPLOY_SSH_KEY, DEPLOY_SLOT, DEPLOY_PORT, see
-# modules/deploy-environment). GitHub records each deploy in that environment.
+# and keys, and the slot's name and port (DEPLOY_TARGET, DEPLOY_HOST_KEY, DEPLOY_SSH_KEY, DEPLOY_SLOT,
+# DEPLOY_PORT, see modules/deploy-environment). GitHub records each deploy in that environment.
 name: deploy-app
 
 on:
@@ -65,6 +65,7 @@ jobs:
       SLOT: ${{ vars.DEPLOY_SLOT }}
       COMPOSE: ${{ inputs.compose }}
       TARGET: ${{ vars.DEPLOY_TARGET }}
+      HOST_KEY: ${{ vars.DEPLOY_HOST_KEY }}
       PORT: ${{ vars.DEPLOY_PORT }}
       # Only servers on the on-prem LAN need NetBird. "secrets" cannot be used in a step's "if".
       NETBIRD_SETUP_KEY: ${{ secrets.NETBIRD_SETUP_KEY }}
@@ -85,9 +86,11 @@ jobs:
             exit 1
           }
 
-          # Infra removes projects that are not slots, so a deploy to one would not last.
           [[ -n $TARGET ]] ||
             fail "Slot '$ENVIRONMENT' does not exist."
+          [[ -n $HOST_KEY ]] ||
+            fail "Slot '$ENVIRONMENT' has no DEPLOY_HOST_KEY. Run the infra action."
+
           # It becomes a path.
           [[ $COMPOSE =~ ^[a-z0-9][a-z0-9_-]*$ ]] || fail "compose may only have a-z, 0-9, _ and -."
           [[ -f infra/$COMPOSE/compose.yml ]] || fail "infra/$COMPOSE/compose.yml does not exist."
@@ -101,8 +104,9 @@ jobs:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           install -m 600 -D /dev/stdin ~/.ssh/deploy <<<"$KEY"
-          # The host key changes whenever a VM is replaced, and runners keep no known_hosts anyway.
-          ssh=(-i ~/.ssh/deploy -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
+          # Only the VM that infra made has this host key, so nothing else can take the deploy.
+          echo "${TARGET#*@} $HOST_KEY" >~/.ssh/deploy_known_hosts
+          ssh=(-i ~/.ssh/deploy -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/deploy_known_hosts"
             -o LogLevel=ERROR -o ConnectTimeout=5)
 
           # A route through NetBird takes a moment to work after the join.
