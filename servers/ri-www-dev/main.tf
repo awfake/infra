@@ -12,18 +12,18 @@ module "nixos" {
   vm     = module.vm
 }
 
-locals {
-  slots = jsondecode(file("${path.module}/slots.json"))
-}
-
-module "deploy" {
-  source = "../../modules/nixos-dockerhost-slot"
+module "dockerhost" {
+  source = "../../modules/nixos-dockerhost"
   host   = module.nixos.connection
-  slots  = local.slots
+  slots  = jsondecode(file("${path.module}/slots.json"))
 }
 
-module "dns" {
-  source  = "../../modules/netbird-dns"
-  vm      = module.vm
-  domains = [for slot in local.slots : slot.domain]
+moved {
+  from = module.deploy
+  to   = module.dockerhost.module.slot
+}
+
+moved {
+  from = module.dns
+  to   = module.dockerhost.module.dns
 }
