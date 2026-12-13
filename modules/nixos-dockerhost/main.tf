@@ -99,11 +99,3 @@ resource "terraform_data" "docker_data_wipe" {
     ]
   }
 }
-
-removed {
-  from = terraform_data.docker_data
-
-  lifecycle {
-    destroy = false
-  }
-}
