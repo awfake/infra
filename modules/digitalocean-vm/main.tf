@@ -91,13 +91,8 @@ resource "digitalocean_firewall" "this" {
   }
 }
 
-output "template" {
-  value = var.template
-}
-
-output "connection" {
-  sensitive = true
-  value = {
+locals {
+  connection = {
     # Changes when the VM is replaced, so the new one gets its system and its slots cleaned up. Apps
     # are not deployed again: each slot stays empty until its next deploy.
     id          = digitalocean_droplet.this.id
@@ -105,4 +100,20 @@ output "connection" {
     user        = "deploy"
     private_key = tls_private_key.deploy.private_key_openssh
   }
+}
+
+# Switches the VM to its server's system and gives it its host key.
+module "nixos" {
+  source = "../nixos"
+  vm = {
+    template   = var.template
+    connection = sensitive(local.connection)
+  }
+}
+
+# Same output for every VM module, so app deploys don't care where the VM runs. On NixOS it is ready
+# only once the VM runs its system and has its host key.
+output "connection" {
+  sensitive = true
+  value     = module.nixos.connection
 }

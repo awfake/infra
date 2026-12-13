@@ -14,7 +14,7 @@ terraform {
 }
 
 variable "host" {
-  description = "The NixOS module's `connection` output."
+  description = "The VM module's `connection` output."
   sensitive   = true
   type = object({
     id          = string

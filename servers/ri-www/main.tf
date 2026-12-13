@@ -7,14 +7,9 @@ module "vm" {
   disk     = 10
 }
 
-module "nixos" {
-  source = "../../modules/nixos"
-  vm     = module.vm
-}
-
 module "dockerhost" {
   source = "../../modules/nixos-dockerhost"
-  host   = module.nixos.connection
+  host   = module.vm.connection
   slots  = jsondecode(file("${path.module}/slots.json"))
 }
 
@@ -26,4 +21,9 @@ moved {
 moved {
   from = module.dns
   to   = module.dockerhost.module.dns
+}
+
+moved {
+  from = module.nixos
+  to   = module.vm.module.nixos[0]
 }

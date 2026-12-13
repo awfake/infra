@@ -11,7 +11,7 @@ terraform {
 }
 
 variable "vm" {
-  description = "The VM module's outputs."
+  description = "The VM, from its VM module, which calls this module."
   type = object({
     template = string
     connection = object({

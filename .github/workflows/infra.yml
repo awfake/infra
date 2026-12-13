@@ -10,7 +10,7 @@ on:
         type: boolean
         default: false
       replace:
-        description: "Resources to make again, space-separated <server dir>:<address>, e.g. servers/ri-www-dev:module.nixos.terraform_data.host_key"
+        description: "Resources to make again, space-separated <server dir>:<address>, e.g. servers/ri-www-dev:module.vm.module.nixos[0].terraform_data.host_key"
         type: string
         default: ""
 
