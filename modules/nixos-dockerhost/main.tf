@@ -37,7 +37,7 @@ module "slot" {
 
 module "dns" {
   source  = "../netbird-dns"
-  vm      = { connection = var.host }
+  host    = var.host.host
   domains = [for slot in var.slots : slot.domain]
 }
 

@@ -41,9 +41,8 @@ variable "disk" {
 locals {
   # Hardware settings must match the template: the provider does not inherit them on later
   # plans and would "fix" the VM back to its own defaults.
-  tpl    = jsondecode(file("${path.module}/../../templates/${var.template}/template.json"))
-  nixos  = fileexists("${path.module}/../../templates/${var.template}/configuration.nix")
-  subnet = cidrsubnet("${module.site.gateway}/${module.site.prefix}", 0, 0)
+  tpl   = jsondecode(file("${path.module}/../../templates/${var.template}/template.json"))
+  nixos = fileexists("${path.module}/../../templates/${var.template}/configuration.nix")
 }
 
 module "site" {
@@ -86,7 +85,7 @@ resource "proxmox_virtual_environment_vm" "this" {
     # Docker's bridges also report addresses, so only wait for one on the LAN.
     wait_for_ip {
       ipv4  = true
-      cidrs = [local.subnet]
+      cidrs = [module.site.subnet]
     }
   }
 

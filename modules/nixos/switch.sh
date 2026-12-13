@@ -32,12 +32,9 @@ retry_on_vm() {
   shift
 
   for _ in $(seq "$tries"); do
-    if vm "$@"; then
-      return 0
-    fi
+    vm "$@" && return
     sleep 5
   done
-
   return 1
 }
 
@@ -51,37 +48,23 @@ reset_grub_default() {
   vm "$SYSTEM/sw/bin/grub-editenv" /boot/grub/grubenv set saved_entry=0
 }
 
-confirm_switch() {
-  if ! retry_on_vm 12 systemctl stop switch-rollback.timer; then
-    fail "no SSH after the switch; the VM switches back to the previous system in 5 minutes"
-  fi
-}
-
 check_reboot() {
   # Long enough for the VM to go down, short of a full boot.
   sleep 15
 
-  if ! retry_on_vm 60 true; then
-    fail "no SSH for 5 minutes after the reboot; reset the VM to boot the previous system"
-  fi
+  retry_on_vm 60 true || fail "no SSH for 5 minutes after the reboot; reset the VM to boot the previous system"
 
   local booted
   booted=$(vm readlink /run/booted-system)
-
-  if [[ $booted != "$SYSTEM" ]]; then
-    # Make the system that booted the default again, so the next reboot doesn't try the broken one.
+  # Make the system that booted the default again, so the next reboot doesn't try the broken one.
+  [[ $booted == "$SYSTEM" ]] ||
     vm "nix-env -p /nix/var/nix/profiles/system --set $booted && $booted/bin/switch-to-configuration boot"
-    reset_grub_default
-    fail "the new system failed to boot; the VM is back on the previous one"
-  fi
-
   reset_grub_default
+  [[ $booted == "$SYSTEM" ]] || fail "the new system failed to boot; the VM is back on the previous one"
 }
 
 # A new VM may still be booting.
-if ! retry_on_vm 60 true; then
-  fail "no SSH for 5 minutes"
-fi
+retry_on_vm 60 true || fail "no SSH for 5 minutes"
 
 # Built here, so the small VMs never build anything themselves.
 nix --extra-experimental-features nix-command build --no-link "$DRV^*"
@@ -91,7 +74,10 @@ rc=0
 vm bash -s -- "$SYSTEM" <"$(dirname "$0")/switch-vm.sh" || rc=$?
 
 case $rc in
-  "$SWITCHED") confirm_switch ;;
+  "$SWITCHED")
+    retry_on_vm 12 systemctl stop switch-rollback.timer ||
+      fail "no SSH after the switch; the VM switches back to the previous system in 5 minutes"
+    ;;
   "$REBOOTING") check_reboot ;;
   *) exit "$rc" ;;
 esac

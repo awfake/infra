@@ -14,13 +14,10 @@ variable "domains" {
   type = set(string)
 }
 
-variable "vm" {
-  description = "The VM module's outputs."
-  type = object({
-    connection = object({
-      host = string
-    })
-  })
+variable "host" {
+  description = "The address that the domains resolve to."
+  type        = string
+  sensitive   = true
 }
 
 data "netbird_group" "all" {
@@ -39,6 +36,6 @@ resource "netbird_dns_record" "this" {
   zone_id  = netbird_dns_zone.this[each.key].id
   name     = each.key
   type     = "A"
-  content  = nonsensitive(var.vm.connection.host)
+  content  = nonsensitive(var.host)
   ttl      = 300
 }

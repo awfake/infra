@@ -17,12 +17,8 @@ output "bridge" {
   value = "vmbr0"
 }
 
-output "prefix" {
-  value = 24
-}
-
-output "gateway" {
-  value = "192.168.1.1"
+output "subnet" {
+  value = "192.168.1.0/24"
 }
 
 output "dns" {
