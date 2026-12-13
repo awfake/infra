@@ -1,4 +1,4 @@
-name: apply
+name: tofu-apply
 
 on:
   workflow_dispatch:

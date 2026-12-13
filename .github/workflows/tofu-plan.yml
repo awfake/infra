@@ -1,4 +1,4 @@
-name: plan
+name: tofu-plan
 
 on:
   workflow_dispatch:
