@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       allow_replace:
-        description: Let the apply replace VMs. Replacing a VM wipes its disk.
+        description: Let the apply replace or destroy VMs. That wipes their disks.
         type: boolean
         default: false
       replace:
@@ -17,7 +17,7 @@ concurrency:
   queue: max
 
 permissions:
-  contents: read
+  contents: write
 
 env:
   TOFU_STATE_PASSPHRASE: ${{ secrets.TOFU_STATE_PASSPHRASE }}
@@ -64,10 +64,12 @@ jobs:
 
       - name: Apply
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
           ALLOW_REPLACE: ${{ inputs.allow_replace }}
           REPLACE: ${{ inputs.replace }}
           GITHUB_TOKEN: ${{ steps.app-repos.outputs.token }}
           GITHUB_OWNER: ${{ github.repository_owner }}
-        run: scripts/tofu-all.sh apply "$BASE"
+        run: scripts/tofu-all.sh apply
+
+      - name: Record the applied commit
+        run: git push --force origin HEAD:refs/tags/applied
 
