@@ -1,6 +1,4 @@
-# Plans every server on pull requests. On main, applies them, which also switches NixOS VMs to their
-# current configuration.
-name: infra
+name: apply
 
 on:
   workflow_dispatch:
@@ -14,12 +12,8 @@ on:
         type: string
         default: ""
 
-# Applies share one queue with template builds, so they never run at the same time. Deploys run in
-# the app repos, outside this queue: they share a lock on the VM with modules/nixos-dockerhost-slot and
-# modules/nixos/switch-vm.sh.
-# Without queue: max, GitHub cancels a waiting run when another one joins the group.
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('infra-pr-{0}', github.event.number) || 'infra' }}
+  group: infra
   queue: max
 
 permissions:
@@ -36,12 +30,11 @@ env:
   NB_MANAGEMENT_URL: ${{ vars.NETBIRD_MANAGEMENT_URL }}
 
 jobs:
-  tofu:
+  apply:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
-          # tofu-all.sh compares with the base commit to find deleted servers.
           fetch-depth: 0
 
       - uses: ./.github/actions/netbird
@@ -53,16 +46,13 @@ jobs:
         with:
           state-repo-ssh-key: ${{ secrets.STATE_REPO_SSH_KEY }}
 
-      # modules/nixos evaluates and builds each VM's system, and switches the VM to it as root.
       - uses: cachix/install-nix-action@v32
 
       - name: Set up root access to the VMs
-        if: github.event_name != 'pull_request'
         env:
           ROOT_SSH_KEY: ${{ secrets.ROOT_SSH_KEY }}
         run: install -m 600 -D /dev/stdin ~/.ssh/id_ed25519 <<< "$ROOT_SSH_KEY"
 
-      # modules/nixos-dockerhost-slot writes each server's address and deploy key to its app repos.
       - uses: actions/create-github-app-token@v2
         id: app-repos
         with:
@@ -72,15 +62,12 @@ jobs:
 
       - uses: ./.github/actions/netbird/wait
 
-      - name: Plan or apply
+      - name: Apply
         env:
-          ACTION: ${{ github.event_name == 'pull_request' && 'plan' || 'apply' }}
-          # On a manual run nothing was deleted, so the base is the current commit.
           BASE: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
           ALLOW_REPLACE: ${{ inputs.allow_replace }}
           REPLACE: ${{ inputs.replace }}
-          # For the github provider.
           GITHUB_TOKEN: ${{ steps.app-repos.outputs.token }}
           GITHUB_OWNER: ${{ github.repository_owner }}
-        run: scripts/tofu-all.sh "$ACTION" "$BASE"
+        run: scripts/tofu-all.sh apply "$BASE"
 

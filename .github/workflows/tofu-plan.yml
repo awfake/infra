@@ -1,0 +1,59 @@
+name: plan
+
+on:
+  workflow_dispatch:
+    inputs:
+      allow_replace:
+        description: Let the plan replace VMs. Replacing a VM wipes its disk.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  TOFU_STATE_PASSPHRASE: ${{ secrets.TOFU_STATE_PASSPHRASE }}
+  STATE_REPO: ${{ vars.STATE_REPO }}
+  PROXMOX_VE_ENDPOINT: ${{ vars.PROXMOX_VE_ENDPOINT }}
+  PROXMOX_VE_API_TOKEN: ${{ secrets.PROXMOX_VE_API_TOKEN }}
+  PROXMOX_VE_INSECURE: ${{ vars.PROXMOX_VE_INSECURE }}
+  DIGITALOCEAN_TOKEN: ${{ secrets.DIGITALOCEAN_TOKEN }}
+  NB_PAT: ${{ secrets.NETBIRD_API_TOKEN }}
+  NB_MANAGEMENT_URL: ${{ vars.NETBIRD_MANAGEMENT_URL }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: ./.github/actions/netbird
+        with:
+          setup-key: ${{ secrets.NETBIRD_SETUP_KEY }}
+          management-url: ${{ vars.NETBIRD_MANAGEMENT_URL }}
+
+      - uses: ./.github/actions/tofu-setup
+        with:
+          state-repo-ssh-key: ${{ secrets.STATE_REPO_SSH_KEY }}
+
+      - uses: cachix/install-nix-action@v32
+
+      - uses: actions/create-github-app-token@v2
+        id: app-repos
+        with:
+          app-id: ${{ vars.DEPLOY_ACCESS_APP_ID }}
+          private-key: ${{ secrets.DEPLOY_ACCESS_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+
+      - uses: ./.github/actions/netbird/wait
+
+      - name: Plan
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
+          ALLOW_REPLACE: ${{ inputs.allow_replace }}
+          GITHUB_TOKEN: ${{ steps.app-repos.outputs.token }}
+          GITHUB_OWNER: ${{ github.repository_owner }}
+        run: scripts/tofu-all.sh plan "$BASE"
+

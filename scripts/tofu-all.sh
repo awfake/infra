@@ -2,7 +2,8 @@
 # CI entry point: ./scripts/tofu-all.sh plan|apply <base-commit> [server-dir...]
 # Plans or applies the given servers (default: all), and destroys the VMs of servers deleted since
 # <base-commit>.
-# Plans don't lock the state, so they can run beside an apply. ALLOW_REPLACE=true lets apply replace VMs.
+# Plans don't lock the state, so they can run beside an apply. ALLOW_REPLACE=true lets a plan replace VMs:
+# without it, plan fails the same way as apply.
 # REPLACE="<server dir>:<address> ..." makes those resources again, for example to repair a VM.
 set -euo pipefail
 
@@ -60,11 +61,11 @@ for dir in "${dirs[@]}"; do
     exit 1
   fi
   replace=$(jq -r "$replaced" <<<"$json")
-  if [[ -n $replace && $action == apply && ${ALLOW_REPLACE:-} != true ]]; then
-    echo "::error::$dir: the plan replaces the VM and wipes its disk. Run the infra workflow with allow_replace to do it."
+  if [[ -n $replace && ${ALLOW_REPLACE:-} != true ]]; then
+    echo "::error::$dir: the plan replaces the VM and wipes its disk. Run the workflow with allow_replace to do it."
     exit 1
   elif [[ -n $replace ]]; then
-    echo "::warning::$dir: the plan replaces the VM and wipes its disk. Apply needs allow_replace."
+    echo "::warning::$dir: the plan replaces the VM and wipes its disk."
   fi
   if [[ $action == apply ]]; then
     scripts/tofu.sh "$dir" apply -input=false -lock-timeout=15m tfplan
