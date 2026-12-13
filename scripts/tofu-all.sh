@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # CI entry point: ./scripts/tofu-all.sh plan|apply|list [server-dir...]
-# Plans or applies the given servers (default: all). A server that was deleted since the last apply
-# is one of them: its VM is destroyed. list only prints the servers.
+# Plans or applies the given servers in the given order (default: all, <name>-dev ones first). A
+# server that was deleted since the last apply is one of them: its VM is destroyed. list only prints
+# the servers.
 # Plans don't lock the state, so they can run beside an apply. ALLOW_REPLACE=true lets a plan replace
 # or destroy VMs: without it, plan fails the same way as apply.
 # REPLACE="<server dir>:<address> ..." makes those resources again, for example to repair a VM.
@@ -14,7 +15,16 @@ base=$(git rev-parse -q --verify 'refs/tags/applied^{commit}' || git rev-parse H
 # --no-renames: main.tf files are near-identical, so git would pair a deleted server with an added one.
 removed=$(git diff --no-renames --name-only --diff-filter=D "$base" HEAD -- 'servers/*/main.tf' | xargs -rn1 dirname)
 dirs=("$@")
-[[ ${#dirs[@]} -gt 0 ]] || dirs=(servers/*/ $removed)
+if [[ ${#dirs[@]} -eq 0 ]]; then
+  # Dev servers (<name>-dev) go first: an apply stops at the first failure, so a change that breaks
+  # one does not reach the others.
+  dev=()
+  rest=()
+  for dir in servers/*/ $removed; do
+    if [[ ${dir%/} == *-dev ]]; then dev+=("$dir"); else rest+=("$dir"); fi
+  done
+  dirs=("${dev[@]}" "${rest[@]}")
+fi
 if [[ $action == list ]]; then
   printf '%s\n' "${dirs[@]%/}"
   exit
