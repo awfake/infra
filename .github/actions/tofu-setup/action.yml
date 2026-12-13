@@ -30,5 +30,4 @@ runs:
         echo "2ee998622d2bc85ed669a1ae67a93e0cd8b9eb8867fc839d6bd6f0f622eb0d80  terraform-backend-git" | sha256sum -c
         sudo install terraform-backend-git /usr/local/bin/ && rm terraform-backend-git
         install -m 600 -D /dev/stdin ~/.ssh/state_repo <<< "$STATE_REPO_SSH_KEY"
-        ssh-keyscan github.com >> ~/.ssh/known_hosts
         echo "SSH_PRIVATE_KEY=$HOME/.ssh/state_repo" >> "$GITHUB_ENV"

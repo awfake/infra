@@ -118,8 +118,6 @@ jobs:
           tag=$2
           port=$3
 
-          # The user runs its own rootless Docker; non-login SSH sessions don't get DOCKER_HOST set.
-          export DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock
           export DOCKER_CONFIG=/run/user/$(id -u)/deploy-auth/$slot
           trap 'rm -rf "$DOCKER_CONFIG"' EXIT
 

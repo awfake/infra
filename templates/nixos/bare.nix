@@ -1,13 +1,12 @@
 # The base system of every NixOS template, and all that their images hold. Templates add their
 # provider's image module on top; modules/nixos switches each VM to its
 # server's configuration once it runs.
-{ config, modulesPath, ... }:
+{ modulesPath, ... }:
 {
   imports = [ "${modulesPath}/profiles/minimal.nix" ];
 
   services.openssh.settings = {
     PasswordAuthentication = false;
-    PermitRootLogin = "prohibit-password";
   };
   # The ed25519 key only: modules/nixos sets that one, and tofu's SSH client fails with "key mismatch"
   # when the VM also offers an RSA key, which it prefers.
@@ -36,8 +35,6 @@
     # Failures in the initrd panic too, instead of waiting at a rescue shell.
     "boot.panic_on_fail"
   ];
-  # grub-editenv, to set the one-time and the saved entry.
-  environment.systemPackages = [ config.system.build.grub ];
 
   # Updates are built in CI and copied over, so the VM needs only what switching to them takes.
   system.disableInstallerTools = true;
