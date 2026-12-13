@@ -7,6 +7,9 @@ terraform {
     tls = {
       source = "hashicorp/tls"
     }
+    external = {
+      source = "hashicorp/external"
+    }
   }
 }
 
@@ -91,11 +94,17 @@ resource "digitalocean_firewall" "this" {
   }
 }
 
+# Powers the droplet ON if it is OFF.
+data "external" "power_on" {
+  program = ["${path.module}/power-on.sh"]
+  query   = { id = digitalocean_droplet.this.id }
+}
+
 locals {
   connection = {
     # Changes when the VM is replaced, so the new one gets its system and its slots cleaned up. Apps
     # are not deployed again: each slot stays empty until its next deploy.
-    id          = digitalocean_droplet.this.id
+    id          = data.external.power_on.result.id
     host        = digitalocean_droplet.this.ipv4_address
     user        = "deploy"
     private_key = tls_private_key.deploy.private_key_openssh
