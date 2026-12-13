@@ -167,5 +167,5 @@ module "nixos" {
 # only once the VM runs its system and has its host key.
 output "connection" {
   sensitive = true
-  value     = local.nixos ? module.nixos[0].connection : merge(local.connection, { host_key = null })
+  value     = local.nixos ? module.nixos[0].connection : merge(local.connection, { host_key = null, netbird_ip = null })
 }

@@ -1,47 +1,70 @@
-# The base system of every NixOS template, and all that their images hold. Templates add their
-# provider's image module on top; modules/nixos switches each VM to its
-# server's configuration once it runs.
 { modulesPath, ... }:
 {
   imports = [ "${modulesPath}/profiles/minimal.nix" ];
 
+  # --- Authentication
   services.openssh.settings = {
     PasswordAuthentication = false;
   };
-  # The ed25519 key only: modules/nixos sets that one, and tofu's SSH client fails with "key mismatch"
-  # when the VM also offers an RSA key, which it prefers.
+
   services.openssh.hostKeys = [
     {
       type = "ed25519";
       path = "/etc/ssh/ssh_host_ed25519_key";
     }
   ];
-  # Only CI logs in as root, to switch the VM to a new configuration.
+
   users.users.root.openssh.authorizedKeys.keyFiles = [ ./root-key.pub ];
-  # modules/nixos gives each VM its host key. cloud-init would replace it whenever it takes the VM
-  # for a new instance (Proxmox derives the instance ID from the VM's cloud-init settings), and deploys
-  # would then refuse the VM.
+
   services.cloud-init.settings = {
     ssh_deletekeys = false;
     ssh_genkeytypes = [ ];
   };
+
   security.sudo.enable = false;
 
-  # modules/nixos boots a new kernel once only (grub-reboot), with the running system as the saved
-  # default. If the new kernel panics, the VM restarts into the running system by itself.
+  # Each provider filters traffic in front of the VM: the on-prem LAN, a cloud firewall.
+  networking.firewall.enable = false;
+
+  # --- Rescue
+  # If the system fails to boot (e.g. after a kernel update), it will restart and boot into
+  # last known working state.
   boot.loader.grub.default = "saved";
   boot.kernelParams = [
     "panic=1"
-    # Failures in the initrd panic too, instead of waiting at a rescue shell.
-    "boot.panic_on_fail"
+    "boot.panic_on_fail" # Disable rescue shell, because we don't have physical access to the server.
   ];
 
-  # Updates are built in CI and copied over, so the VM needs only what switching to them takes.
   system.disableInstallerTools = true;
   boot.enableContainers = false;
   nix.gc = {
     automatic = true;
     options = "--delete-older-than 14d";
+  };
+
+  # --- NetBird
+  services.netbird = {
+    enable = true;
+    clients.default.login = {
+      enable = true;
+      setupKeyFile = "/var/lib/netbird-join/setup-key";
+    };
+  };
+  systemd.services.netbird-login = {
+    # Only join if the setup key file is on the VM.
+    # During the very first boot, it obviously won't be there because we didn't have a
+    # chance to upload it, yet.
+    unitConfig.ConditionPathExists = "/var/lib/netbird-join/setup-key";
+    serviceConfig.EnvironmentFile = "-/var/lib/netbird-join/env";
+    # A oneshot unit has no start timeout, and its wait for the daemon has no limit either, so tofu,
+    # which restarts this unit, would wait forever.
+    serviceConfig.TimeoutStartSec = "2min";
+  };
+
+  # --- Logging
+  services.journald.upload = {
+    enable = true;
+    settings.Upload.URL = "http://logs.awfake.internal:80/insert/journald"; # Do not remove the port.
   };
 
   system.stateVersion = "26.05";

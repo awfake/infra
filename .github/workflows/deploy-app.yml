@@ -1,10 +1,12 @@
-# Builds an app's image from the commit the workflow runs on, and deploys it to one of the app's
-# slots over SSH. Called from app repositories: "github", "vars" and "secrets" here are the calling
-# repository's.
+# Builds an app's image from the commit the workflow runs on, unless the app uses published images
+# only, and deploys it to one of the app's slots over SSH. Called from app repositories: "github",
+# "vars" and "secrets" here are the calling repository's.
 #
 # A slot is a GitHub environment of the app repo, <server>-<slot>. Infra gives it the server's address
 # and keys, and the slot's name and port (DEPLOY_TARGET, DEPLOY_HOST_KEY, DEPLOY_SSH_KEY, DEPLOY_SLOT,
 # DEPLOY_PORT, see modules/nixos-dockerhost-slot). GitHub records each deploy in that environment.
+# Each of the app's secrets named ENV_<NAME> is ${<NAME>} in compose.yml. An environment secret
+# overrides a repository secret of the same name, for one slot.
 name: deploy-app
 
 on:
@@ -19,13 +21,19 @@ on:
         type: string
         required: true
       dockerfile:
+        description: Empty for an app whose compose.yml uses published images only.
         type: string
         default: docker/Dockerfile
+      wait-timeout:
+        description: Seconds the app's services have to get healthy, e.g. longer for a first start that migrates a database.
+        type: number
+        default: 30
 
 jobs:
   # A job of its own: the deploy job waits for the environment's approval, if it has one, and its
   # token, which the server gets, cannot push images.
   build:
+    if: inputs.dockerfile != ''
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -51,6 +59,8 @@ jobs:
 
   deploy:
     needs: build
+    # Also when the build was skipped.
+    if: ${{ !cancelled() && !failure() }}
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
     concurrency:
@@ -65,6 +75,7 @@ jobs:
       DEPLOY_TARGET: ${{ vars.DEPLOY_TARGET }}
       DEPLOY_HOST_KEY: ${{ vars.DEPLOY_HOST_KEY }}
       DEPLOY_PORT: ${{ vars.DEPLOY_PORT }}
+      WAIT_TIMEOUT: ${{ inputs.wait-timeout }}
       # Only servers on the on-prem LAN need NetBird. "secrets" cannot be used in a step's "if".
       NETBIRD_SETUP_KEY: ${{ secrets.NETBIRD_SETUP_KEY }}
     steps:
@@ -88,6 +99,7 @@ jobs:
       - name: Deploy
         env:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          SECRETS: ${{ toJSON(secrets) }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           install -m 600 -D /dev/stdin ~/.ssh/deploy <<<"$DEPLOY_SSH_KEY"
@@ -111,12 +123,18 @@ jobs:
             <<<"{\"auths\":{\"ghcr.io\":{\"auth\":\"$auth\"}}}"
 
           scp "${ssh[@]}" "infra/$COMPOSE/compose.yml" "$DEPLOY_TARGET:compose/$DEPLOY_SLOT/compose.yml"
+          # Through stdin, so it is in no command line on the VM. Compose reads .env by itself.
+          # Double quotes with \, " and $ escaped keep any value as it is, newlines included.
+          jq -r 'to_entries[] | select(.key | startswith("ENV_"))
+            | "\(.key[4:])=\"\(.value | gsub("(?<c>[\\\\\"$])"; "\\\(.c)"))\""' <<<"$SECRETS" |
+            ssh "${ssh[@]}" "$DEPLOY_TARGET" "umask 077 && cat >compose/$DEPLOY_SLOT/.env"
 
-          ssh "${ssh[@]}" "$DEPLOY_TARGET" bash -s -- "$DEPLOY_SLOT" "$GITHUB_SHA" "$DEPLOY_PORT" <<'EOF'
+          ssh "${ssh[@]}" "$DEPLOY_TARGET" bash -s -- "$DEPLOY_SLOT" "$GITHUB_SHA" "$DEPLOY_PORT" "$WAIT_TIMEOUT" <<'EOF'
           set -euo pipefail
           slot=$1
           tag=$2
           port=$3
+          wait_timeout=$4
 
           export DOCKER_CONFIG=/run/user/$(id -u)/deploy-auth/$slot
           trap 'rm -rf "$DOCKER_CONFIG"' EXIT
@@ -138,5 +156,5 @@ jobs:
           # --wait: fails the deploy if a service with a healthcheck does not get healthy. Without a
           # healthcheck it checks nothing: a container that restarts in a loop still passes.
           IMAGE_TAG=$tag PORT=$port docker compose -p "$slot" -f "compose/$slot/compose.yml" \
-            up -d --remove-orphans --wait --wait-timeout 30 </dev/null
+            up -d --remove-orphans --wait --wait-timeout "$wait_timeout" </dev/null
           EOF

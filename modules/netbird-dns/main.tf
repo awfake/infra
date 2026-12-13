@@ -15,7 +15,7 @@ variable "domains" {
 }
 
 variable "host" {
-  description = "The address that the domains resolve to."
+  description = "The address that the domains resolve to: the server's NetBird IP, so they work wherever it runs."
   type        = string
   sensitive   = true
 }

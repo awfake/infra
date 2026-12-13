@@ -13,13 +13,22 @@
     enable = true;
     extraPackages = [ pkgs.passt ];
     setSocketVariable = true;
+    daemon.settings = {
+      log-driver = "journald";
+      log-opts = {
+        tag = "{{.Name}}";
+        labels = "com.docker.compose.project,com.docker.compose.service";
+      };
+    };
   };
+
   # The default port forwarding hides the client's IP from containers. RootlessKit 3 fixes that, but
   # nixpkgs ships 2.x; until then pasta is the fast mode that keeps the IP (Docker calls it experimental).
   systemd.user.services.docker.environment = {
     DOCKERD_ROOTLESS_ROOTLESSKIT_NET = "pasta";
     DOCKERD_ROOTLESS_ROOTLESSKIT_PORT_DRIVER = "implicit";
   };
+
   users.users.deploy = {
     isNormalUser = true;
     # Starts the user's Docker, and so the containers, at boot without a login.
@@ -45,7 +54,4 @@
       exec flock "$dir" docker image prune -af
     '';
   };
-
-  # Each provider filters traffic in front of the VM: the on-prem LAN, a cloud firewall.
-  networking.firewall.enable = false;
 }

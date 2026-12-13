@@ -66,7 +66,7 @@ resource "digitalocean_droplet" "this" {
   }
 }
 
-# The VM's own firewall is off (see templates/nixos/dockerhost-rootless.nix), so this is the only filter in front of it.
+# The VM's own firewall is off (see templates/nixos/bare.nix), so this is the only filter in front of it.
 resource "digitalocean_firewall" "this" {
   name        = var.name
   droplet_ids = [digitalocean_droplet.this.id]

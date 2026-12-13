@@ -10,6 +10,7 @@ variable "host" {
     user        = string
     private_key = string
     host_key    = string
+    netbird_ip  = string
   })
 }
 
@@ -37,7 +38,7 @@ module "slot" {
 
 module "dns" {
   source  = "../netbird-dns"
-  host    = var.host.host
+  host    = var.host.netbird_ip
   domains = [for slot in var.slots : slot.domain]
 }
 

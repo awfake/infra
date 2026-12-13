@@ -7,6 +7,10 @@ terraform {
     external = {
       source = "hashicorp/external"
     }
+    netbird = {
+      source  = "netbirdio/netbird"
+      version = "0.0.11"
+    }
   }
 }
 
@@ -87,9 +91,82 @@ resource "terraform_data" "host_key" {
   depends_on = [terraform_data.switch]
 }
 
+# The VM joins NetBird (templates/nixos/bare.nix) with a key of its own, which works once only, so
+# a replaced VM needs a new one.
+resource "terraform_data" "vm" {
+  input = var.vm.connection.id
+}
+
+locals {
+  # Unique per VM, unlike the hostname, so that tofu can find the peer that this VM made, even while the
+  # peer of the VM it replaces still exists.
+  peer_name = "${local.server}-${replace(var.vm.connection.id, "/[^a-z0-9-]/", "-")}"
+}
+
+data "netbird_group" "servers" {
+  name = "servers"
+}
+
+resource "netbird_setup_key" "this" {
+  name        = local.server
+  type        = "one-off"
+  auto_groups = [data.netbird_group.servers.id]
+
+  lifecycle {
+    replace_triggered_by = [terraform_data.vm]
+  }
+}
+
+resource "terraform_data" "netbird_join" {
+  triggers_replace = [netbird_setup_key.this.id]
+
+  # NB_MANAGEMENT_URL is the NetBird provider's, from CI; unset means NetBird's cloud.
+  provisioner "local-exec" {
+    environment = {
+      HOST     = nonsensitive(var.vm.connection.host)
+      HOST_KEY = trimspace(tls_private_key.host.public_key_openssh)
+      KEY      = netbird_setup_key.this.key
+      NAME     = local.peer_name
+    }
+    # Checks the host key: whoever takes this connection gets a key into the "servers" group.
+    command = <<-EOT
+      known_hosts=$(mktemp) && trap 'rm -f "$known_hosts"' EXIT
+      echo "$HOST $HOST_KEY" >"$known_hosts"
+      printf '%s\n' "$KEY" "$NAME" "$${NB_MANAGEMENT_URL:-}" | ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$known_hosts" -o LogLevel=ERROR "root@$HOST" '
+        set -e
+        read -r key && read -r name && read -r url
+        umask 077 && mkdir -p /var/lib/netbird-join && cd /var/lib/netbird-join
+        printf "%s" "$key" >setup-key
+        echo "NB_HOSTNAME=$name" >env
+        [ -z "$url" ] || echo "NB_MANAGEMENT_URL=$url" >>env
+        systemctl restart netbird-login.service'
+    EOT
+  }
+
+  depends_on = [terraform_data.host_key]
+}
+
+data "netbird_peer" "this" {
+  name       = local.peer_name
+  depends_on = [terraform_data.netbird_join]
+}
+
+# Owning the peer deletes it from NetBird along with its VM, or when the VM is replaced.
+resource "netbird_peer" "this" {
+  id = data.netbird_peer.this.id
+
+  # A new id is an in-place update to the provider, which would leave the old peer in NetBird.
+  lifecycle {
+    replace_triggered_by = [terraform_data.vm]
+  }
+}
+
 # For what must wait until the VM runs its system and has its host key, like app deploys.
 output "connection" {
-  sensitive  = true
-  value      = merge(var.vm.connection, { host_key = trimspace(tls_private_key.host.public_key_openssh) })
+  sensitive = true
+  value = merge(var.vm.connection, {
+    host_key   = trimspace(tls_private_key.host.public_key_openssh)
+    netbird_ip = netbird_peer.this.ip
+  })
   depends_on = [terraform_data.host_key]
 }
