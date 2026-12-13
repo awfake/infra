@@ -66,6 +66,12 @@
     enable = true;
     settings.Upload.URL = "http://logs.awfake.internal:80/insert/journald"; # Do not remove the port.
   };
+  # The logs server is only reachable over NetBird.
+  systemd.services.systemd-journal-upload = {
+    wantedBy = [ "netbird-login.service" ];
+    after = [ "netbird-login.service" ];
+    unitConfig.ConditionPathExists = "/var/lib/netbird-join/setup-key";
+  };
 
   system.stateVersion = "26.05";
 }
