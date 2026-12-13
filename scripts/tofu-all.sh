@@ -54,6 +54,14 @@ for dir in "${dirs[@]}"; do
     if [[ ${r%%:*} == "$dir" ]]; then replace_args+=("-replace=${r#*:}"); fi
   done
   scripts/tofu.sh "$dir" "${plan[@]}" "${replace_args[@]}"
+  # On GitHub, the run's summary page shows each plan. Written before the checks below, so a plan
+  # that fails them is there too.
+  if [[ $action == plan && -n ${GITHUB_STEP_SUMMARY:-} ]]; then
+    text=$(scripts/tofu.sh "$dir" show -no-color tfplan)
+    result=$(grep -m1 -E '^(Plan:|No changes)' <<<"$text" || true)
+    printf '<details><summary>%s: %s</summary>\n\n```\n%s\n```\n\n</details>\n' \
+      "$dir" "${result:-see the plan}" "$text" >>"$GITHUB_STEP_SUMMARY"
+  fi
   json=$(scripts/tofu.sh "$dir" show -json tfplan)
   shrunk=$(jq -r "$shrunk_disks" <<<"$json")
   if [[ -n $shrunk ]]; then
