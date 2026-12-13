@@ -22,8 +22,24 @@ env:
   NB_MANAGEMENT_URL: ${{ vars.NETBIRD_MANAGEMENT_URL }}
 
 jobs:
-  plan:
+  servers:
     runs-on: ubuntu-latest
+    outputs:
+      names: ${{ steps.list.outputs.names }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - id: list
+        run: echo "names=$(cd servers && printf '%s\n' */ | jq -Rnc '[inputs | rtrimstr("/")]')" >> "$GITHUB_OUTPUT"
+
+  plan:
+    needs: servers
+    name: ${{ matrix.server }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        server: ${{ fromJSON(needs.servers.outputs.names) }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -55,5 +71,6 @@ jobs:
           ALLOW_REPLACE: ${{ inputs.allow_replace }}
           GITHUB_TOKEN: ${{ steps.app-repos.outputs.token }}
           GITHUB_OWNER: ${{ github.repository_owner }}
-        run: scripts/tofu-all.sh plan "$BASE"
+          SERVER: ${{ matrix.server }}
+        run: scripts/tofu-all.sh plan "$BASE" "servers/$SERVER"
 
