@@ -13,7 +13,7 @@ SWITCHED=0
 REBOOTING=100
 
 # The host key changes whenever a VM is replaced, and runners keep no known_hosts anyway.
-export NIX_SSHOPTS="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR"
+export NIX_SSHOPTS="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o Compression=yes"
 
 # Runs a command on the VM, over a new connection each time.
 vm() {
@@ -68,7 +68,7 @@ retry_on_vm 60 true || fail "no SSH for 5 minutes"
 
 # Built here, so the small VMs never build anything themselves.
 nix --extra-experimental-features nix-command build --no-link "$DRV^*"
-nix --extra-experimental-features nix-command copy --no-check-sigs --to "ssh-ng://root@$HOST" "$SYSTEM"
+nix --extra-experimental-features nix-command copy --no-check-sigs --substitute-on-destination --to "ssh-ng://root@$HOST" "$SYSTEM"
 
 rc=0
 vm bash -s -- "$SYSTEM" <"$(dirname "$0")/switch-vm.sh" || rc=$?
