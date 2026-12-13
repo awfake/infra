@@ -2,7 +2,7 @@
   "prod": {
     "repo": "ri-redmine",
     "port": 8080,
-    "domain": "redmine.awfake.internal",
+    "domain": "ri-redmine.awfake.internal",
     "tags": ["v*"],
 	"branches": ["main"],
     "reviewers": ["adamwych"]
