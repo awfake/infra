@@ -59,8 +59,6 @@ resource "terraform_data" "remove_other_projects" {
   provisioner "remote-exec" {
     inline = [<<-EOT
       set -e
-      # The user runs its own rootless Docker; non-login SSH sessions don't get DOCKER_HOST set.
-      export DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock
       for project in $(docker compose ls -aq); do
         case ' ${join(" ", keys(var.slots))} ' in *" $project "*) continue ;; esac
         docker compose -p "$project" down -v
@@ -90,7 +88,6 @@ resource "terraform_data" "docker_data_wipe" {
     on_failure = continue # Might fail if we're destroying the entire VM, not just the dockerhost service.
     inline = [<<-EOT
       set -e
-      export DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock
       docker ps -aq | xargs -r docker rm -f
       docker volume prune -af
       docker system prune -af
