@@ -57,9 +57,10 @@ for dir in "${dirs[@]}"; do
   # On GitHub, the run's summary page shows each plan. Written before the checks below, so a plan
   # that fails them is there too.
   if [[ $action == plan && -n ${GITHUB_STEP_SUMMARY:-} ]]; then
-    text=$(scripts/tofu.sh "$dir" show -no-color tfplan)
+    # GitHub colors a diff block by the first character of each line, and "!" is its mark for a change.
+    text=$(scripts/tofu.sh "$dir" show -no-color tfplan | sed -E 's/^( +)(-\/\+|\+\/-|[-+~])/\2\1/; s/^~/!/')
     result=$(grep -m1 -E '^(Plan:|No changes)' <<<"$text" || true)
-    printf '<details><summary>%s: %s</summary>\n\n```\n%s\n```\n\n</details>\n' \
+    printf '<details><summary>%s: %s</summary>\n\n```diff\n%s\n```\n\n</details>\n' \
       "$dir" "${result:-see the plan}" "$text" >>"$GITHUB_STEP_SUMMARY"
   fi
   json=$(scripts/tofu.sh "$dir" show -json tfplan)
