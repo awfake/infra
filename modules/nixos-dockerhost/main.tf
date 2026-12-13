@@ -71,24 +71,23 @@ resource "terraform_data" "remove_other_projects" {
   }
 }
 
-# Empties the user's Docker when the server stops being a Docker host: NixOS removes Docker then, but
-# not what it ran or stored. Tofu destroys this before it switches the VM, so Docker still runs.
-resource "terraform_data" "docker_data" {
-  # A destroy provisioner can only read its own resource.
-  input = var.host
+# Delete Docker data from the VM on destroy.
+resource "terraform_data" "docker_data_wipe" {
+  input = { host = var.host.host, user = var.host.user }
+  # `private_key` is not an `input`, because `input` is visible in logs on destroy.
+  triggers_replace = [var.host.private_key]
 
   connection {
     type        = "ssh"
     host        = self.input.host
     user        = self.input.user
-    private_key = self.input.private_key
+    private_key = self.triggers_replace[0]
     timeout     = "30s"
   }
 
   provisioner "remote-exec" {
-    when = destroy
-    # The VM may be gone already, or about to go with its server.
-    on_failure = continue
+    when       = destroy
+    on_failure = continue # Might fail if we're destroying the entire VM, not just the dockerhost service.
     inline = [<<-EOT
       set -e
       export DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock
@@ -98,5 +97,13 @@ resource "terraform_data" "docker_data" {
       rm -rf "$HOME/compose"
     EOT
     ]
+  }
+}
+
+removed {
+  from = terraform_data.docker_data
+
+  lifecycle {
+    destroy = false
   }
 }
