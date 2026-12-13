@@ -41,8 +41,10 @@ variable "slot" {
     repo = string
     # Host port of the app. Its compose.yml publishes it as $${PORT}.
     port = number
-    # Let only tags of the app repo that match this pattern deploy here, for example v*.
-    tags = optional(string)
+    # Let only branches and tags of the app repo that match one of these patterns deploy here, for
+    # example ["main"] and ["v*"]. With neither, any ref can deploy.
+    branches = optional(list(string), [])
+    tags     = optional(list(string), [])
     # GitHub logins. If set, each deploy waits until one of them approves it.
     reviewers = optional(list(string), [])
   })
@@ -57,6 +59,12 @@ locals {
   # The server directory is the tofu root. It starts the name of each environment, so servers cannot
   # share one.
   server = basename(abspath(path.root))
+
+  # GitHub lets a ref deploy if it matches any one of these.
+  patterns = merge(
+    { for p in var.slot.branches : "branch:${p}" => { branch = p, tag = null } },
+    { for p in var.slot.tags : "tag:${p}" => { branch = null, tag = p } },
+  )
 }
 
 data "github_user" "reviewer" {
@@ -75,9 +83,9 @@ resource "github_repository_environment" "this" {
     }
   }
 
-  # Without the policy below, this lets nothing deploy.
+  # Without the policies below, this lets nothing deploy.
   dynamic "deployment_branch_policy" {
-    for_each = var.slot.tags != null ? [1] : []
+    for_each = length(local.patterns) > 0 ? [1] : []
     content {
       protected_branches     = false
       custom_branch_policies = true
@@ -85,11 +93,12 @@ resource "github_repository_environment" "this" {
   }
 }
 
-resource "github_repository_environment_deployment_policy" "tags" {
-  count       = var.slot.tags != null ? 1 : 0
-  repository  = var.slot.repo
-  environment = github_repository_environment.this.environment
-  tag_pattern = var.slot.tags
+resource "github_repository_environment_deployment_policy" "this" {
+  for_each       = local.patterns
+  repository     = var.slot.repo
+  environment    = github_repository_environment.this.environment
+  branch_pattern = each.value.branch
+  tag_pattern    = each.value.tag
 }
 
 resource "github_actions_environment_secret" "key" {

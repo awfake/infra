@@ -3,7 +3,8 @@
     "repo": "ri-redmine",
     "port": 8080,
     "domain": "redmine.awfake.internal",
-    "tags": "v*",
+    "tags": ["v*"],
+	"branches": ["main"],
     "reviewers": ["adamwych"]
   }
 }
