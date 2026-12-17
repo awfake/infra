@@ -2,7 +2,7 @@
 # only, and deploys it to one of the app's slots over SSH. Called from app repositories: "github",
 # "vars" and "secrets" here are the calling repository's.
 #
-# A slot is a GitHub environment of the app repo, <server>-<slot>. Infra gives it the server's address
+# A slot is a GitHub environment of the app repo, <server>-<slot>. Infra gives it the server's hostname
 # and keys, and the slot's name and port (DEPLOY_TARGET, DEPLOY_HOST_KEY, DEPLOY_SSH_KEY, DEPLOY_SLOT,
 # DEPLOY_PORT, see modules/nixos-dockerhost-slot). GitHub records each deploy in that environment.
 # Each of the app's secrets named ENV_<NAME> is ${<NAME>} in compose.yml. An environment secret
@@ -76,7 +76,7 @@ jobs:
       DEPLOY_HOST_KEY: ${{ vars.DEPLOY_HOST_KEY }}
       DEPLOY_PORT: ${{ vars.DEPLOY_PORT }}
       WAIT_TIMEOUT: ${{ inputs.wait-timeout }}
-      # Only servers on the on-prem LAN need NetBird. "secrets" cannot be used in a step's "if".
+      # Server hostnames only resolve over NetBird. "secrets" cannot be used in a step's "if".
       NETBIRD_SETUP_KEY: ${{ secrets.NETBIRD_SETUP_KEY }}
     steps:
       - uses: actions/checkout@v7
@@ -108,11 +108,16 @@ jobs:
           ssh=(-i ~/.ssh/deploy -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/deploy_known_hosts"
             -o LogLevel=ERROR -o ConnectTimeout=1)
 
-          # A route through NetBird takes a moment to work after the join, so this one tries for a while.
-          if ! ssh "${ssh[@]}" -o ConnectionAttempts=12 "$DEPLOY_TARGET" true; then
-            echo "::error::No SSH to $DEPLOY_TARGET. An on-prem server needs the secret NETBIRD_SETUP_KEY in this repo, with a key whose group reaches the server."
-            exit 1
-          fi
+          # NetBird's DNS and connections take a moment to work after the join. Not ConnectionAttempts:
+          # ssh does not try again when the hostname does not resolve.
+          for attempt in {1..12}; do
+            ssh "${ssh[@]}" "$DEPLOY_TARGET" true && break
+            if [[ $attempt == 12 ]]; then
+              echo "::error::No SSH to $DEPLOY_TARGET. This repo needs the secret NETBIRD_SETUP_KEY, with a key whose group reaches the NetBird group 'servers' on port 22."
+              exit 1
+            fi
+            sleep 1
+          done
 
           # The VM pulls with this job's login, which can only read this repo's packages. The user's
           # runtime directory is in memory, and the script below deletes the login after the pull.

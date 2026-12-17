@@ -1,5 +1,5 @@
 # Lets an app repository deploy to one slot of a VM. A slot is one compose project on the VM and one
-# GitHub environment of its app repo, <server>-<slot>, which gets the VM's address, its host key, its
+# GitHub environment of its app repo, <server>-<slot>, which gets the VM's hostname, its host key, its
 # deploy key and the slot's name and port.
 # deploy-app.yml reads them, so the app deploys over SSH from its own workflow run.
 
@@ -21,6 +21,7 @@ variable "host" {
     user        = string
     private_key = string
     host_key    = string
+    hostname    = string
   })
 }
 
@@ -112,7 +113,7 @@ resource "github_actions_environment_variable" "target" {
   repository    = var.slot.repo
   environment   = github_repository_environment.this.environment
   variable_name = "DEPLOY_TARGET"
-  value         = nonsensitive("${var.host.user}@${var.host.host}")
+  value         = nonsensitive("${var.host.user}@${var.host.hostname}")
 }
 
 resource "github_actions_environment_variable" "host_key" {

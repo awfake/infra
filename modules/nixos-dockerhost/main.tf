@@ -11,6 +11,7 @@ variable "host" {
     private_key = string
     host_key    = string
     netbird_ip  = string
+    hostname    = string
   })
 }
 

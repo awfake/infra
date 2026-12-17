@@ -31,6 +31,9 @@ locals {
   flake = abspath("${path.module}/../..")
   # The server directory is the tofu root.
   server = basename(abspath(path.root))
+  # The VM's own name, apart from its apps' domains. Unlike the peer name, it stays the same when the VM
+  # is replaced, so servers/ri-monitoring can know it in advance.
+  hostname = "${local.server}.vm.awfake.internal"
 }
 
 # Evaluation gives the system's store path without building it, so a plan shows which VMs get a new
@@ -161,12 +164,10 @@ resource "netbird_peer" "this" {
   }
 }
 
-# The VM's own name, apart from its apps' domains. Unlike the peer name, it stays the same when the VM is
-# replaced, so servers/ri-monitoring can know it in advance.
 module "dns" {
   source  = "../netbird-dns"
   host    = netbird_peer.this.ip
-  domains = ["${local.server}.vm.awfake.internal"]
+  domains = [local.hostname]
 }
 
 # For what must wait until the VM runs its system and has its host key, like app deploys.
@@ -175,6 +176,7 @@ output "connection" {
   value = merge(var.vm.connection, {
     host_key   = trimspace(tls_private_key.host.public_key_openssh)
     netbird_ip = netbird_peer.this.ip
+    hostname   = local.hostname
   })
-  depends_on = [terraform_data.host_key]
+  depends_on = [terraform_data.host_key, module.dns]
 }

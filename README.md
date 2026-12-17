@@ -27,7 +27,7 @@ SPACES_SECRET_ACCESS_KEY
 ROOT_SSH_KEY
 
 # GitHub App "deploy-access", installed on the app repos (administration: write, environments:
-# write). Tofu writes each server's address and deploy key to its app repo's GitHub environment.
+# write). Tofu writes each server's hostname and deploy key to its app repo's GitHub environment.
 DEPLOY_ACCESS_APP_ID        # variable
 DEPLOY_ACCESS_PRIVATE_KEY
 ```
@@ -41,6 +41,6 @@ DEPLOY_ACCESS_PRIVATE_KEY
    a group `servers`: every NixOS VM joins NetBird into it (modules/nixos), and its domains resolve to
    its NetBird IP. Let `servers` reach `servers` (logs go to `servers/ri-logs`, see
    http://logs.awfake.internal/select/vmui; `servers/ri-monitoring` reads ports 9100 and 2020 of
-   every VM and port 80 of every app, see http://grafana.awfake.internal), and let people's groups
-   reach `servers` on port 80.
+   every VM and port 80 of every app, see http://grafana.awfake.internal), let people's groups
+   reach `servers` on port 80, and let CI's group reach `servers` on port 22 (app deploys).
 6. Run the `nixos-template` action to build a base image for NixOS-powered VMs.
