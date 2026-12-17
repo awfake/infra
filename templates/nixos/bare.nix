@@ -73,5 +73,9 @@
     unitConfig.ConditionPathExists = "/var/lib/netbird-join/setup-key";
   };
 
+  # --- Monitoring
+  # servers/ri-monitoring reads it on port 9100, over NetBird.
+  services.prometheus.exporters.node.enable = true;
+
   system.stateVersion = "26.05";
 }

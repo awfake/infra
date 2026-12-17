@@ -18,6 +18,8 @@
         lib.nixosSystem {
           system = "x86_64-linux";
           inherit modules;
+          # servers/ri-monitoring reads from the other servers what it has to monitor.
+          specialArgs = { inherit servers; };
         };
       # One image per provider, with only templates/nixos/bare.nix in it.
       images = lib.genAttrs (nixosDirs ./templates) (t: system [ ./templates/${t}/configuration.nix ]);
