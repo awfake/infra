@@ -11,7 +11,7 @@
   "panels": [
     {
       "id": 1,
-      "type": "stat",
+      "type": "table",
       "title": "VMs",
       "datasource": {
         "type": "prometheus",
@@ -21,7 +21,7 @@
         "x": 0,
         "y": 0,
         "w": 12,
-        "h": 8
+        "h": 7
       },
       "targets": [
         {
@@ -30,10 +30,10 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "up{job=\"vm\"}",
-          "legendFormat": "{{vm}}",
+          "expr": "max by (vm) (up{job=\"vm\"})",
           "instant": true,
-          "range": false
+          "range": false,
+          "format": "table"
         }
       ],
       "fieldConfig": {
@@ -43,14 +43,12 @@
               "type": "value",
               "options": {
                 "0": {
-                  "text": "DOWN",
-                  "color": "red",
-                  "index": 1
+                  "text": "● Down",
+                  "color": "red"
                 },
                 "1": {
-                  "text": "UP",
-                  "color": "green",
-                  "index": 0
+                  "text": "● Up",
+                  "color": "green"
                 }
               }
             }
@@ -72,22 +70,63 @@
             "mode": "thresholds"
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Status"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 100
+              },
+              {
+                "id": "custom.align",
+                "value": "right"
+              }
+            ]
+          }
+        ]
       },
       "options": {
-        "colorMode": "background",
-        "graphMode": "none",
-        "textMode": "value_and_name",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
+        "showHeader": false
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "vm": "VM",
+              "Value": "Status"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Status",
+                "desc": false
+              }
+            ]
+          }
         }
-      }
+      ]
     },
     {
       "id": 2,
-      "type": "stat",
+      "type": "table",
       "title": "Apps",
       "datasource": {
         "type": "prometheus",
@@ -97,7 +136,7 @@
         "x": 12,
         "y": 0,
         "w": 12,
-        "h": 8
+        "h": 7
       },
       "targets": [
         {
@@ -106,10 +145,10 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "probe_success{job=\"app\"} or up{job=\"app\"} == 0",
-          "legendFormat": "{{app}}",
+          "expr": "max by (app) (probe_success{job=\"app\"} or up{job=\"app\"} == 0)",
           "instant": true,
-          "range": false
+          "range": false,
+          "format": "table"
         }
       ],
       "fieldConfig": {
@@ -119,14 +158,12 @@
               "type": "value",
               "options": {
                 "0": {
-                  "text": "DOWN",
-                  "color": "red",
-                  "index": 1
+                  "text": "● Down",
+                  "color": "red"
                 },
                 "1": {
-                  "text": "UP",
-                  "color": "green",
-                  "index": 0
+                  "text": "● Up",
+                  "color": "green"
                 }
               }
             }
@@ -148,18 +185,59 @@
             "mode": "thresholds"
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Status"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 100
+              },
+              {
+                "id": "custom.align",
+                "value": "right"
+              }
+            ]
+          }
+        ]
       },
       "options": {
-        "colorMode": "background",
-        "graphMode": "none",
-        "textMode": "value_and_name",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
+        "showHeader": false
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "app": "App",
+              "Value": "Status"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Status",
+                "desc": false
+              }
+            ]
+          }
         }
-      }
+      ]
     },
     {
       "id": 3,
@@ -171,7 +249,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 8,
+        "y": 7,
         "w": 12,
         "h": 10
       },
@@ -195,14 +273,12 @@
               "type": "value",
               "options": {
                 "0": {
-                  "text": "DOWN",
-                  "color": "red",
-                  "index": 1
+                  "text": "● Down",
+                  "color": "red"
                 },
                 "1": {
-                  "text": "UP",
-                  "color": "green",
-                  "index": 0
+                  "text": "● Up",
+                  "color": "green"
                 }
               }
             }
@@ -244,7 +320,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 8,
+        "y": 7,
         "w": 12,
         "h": 10
       },
@@ -268,14 +344,12 @@
               "type": "value",
               "options": {
                 "0": {
-                  "text": "DOWN",
-                  "color": "red",
-                  "index": 1
+                  "text": "● Down",
+                  "color": "red"
                 },
                 "1": {
-                  "text": "UP",
-                  "color": "green",
-                  "index": 0
+                  "text": "● Up",
+                  "color": "green"
                 }
               }
             }
