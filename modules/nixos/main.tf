@@ -161,6 +161,14 @@ resource "netbird_peer" "this" {
   }
 }
 
+# The VM's own name, apart from its apps' domains. Unlike the peer name, it stays the same when the VM is
+# replaced, so servers/ri-monitoring can know it in advance.
+module "dns" {
+  source  = "../netbird-dns"
+  host    = netbird_peer.this.ip
+  domains = ["${local.server}.vm.awfake.internal"]
+}
+
 # For what must wait until the VM runs its system and has its host key, like app deploys.
 output "connection" {
   sensitive = true

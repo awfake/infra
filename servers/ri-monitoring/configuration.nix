@@ -5,8 +5,16 @@
   ...
 }:
 let
-  # Server name => the domains it serves. A new server or slot is monitored without a change here.
-  domains = lib.mapAttrs (_: s: lib.attrNames s.config.reverseProxy.domains) servers;
+  # Both lists come from the other servers: a new server or slot is monitored without a change here.
+  vmTargets =
+    port:
+    lib.mapAttrsToList (vm: _: {
+      targets = [ "${vm}.vm.awfake.internal:${toString port}" ];
+      labels = { inherit vm; };
+    }) servers;
+  appDomains = lib.concatMap (s: lib.attrNames (s.config.reverseProxy.domains or { })) (
+    lib.attrValues servers
+  );
 in
 {
   imports = [
@@ -22,17 +30,20 @@ in
     scrapeConfigs = [
       {
         job_name = "vm";
-        # VMs have no domain of their own, but each domain of a server resolves to its VM.
-        static_configs = lib.mapAttrsToList (vm: ds: {
-          targets = [ "${lib.head ds}:9100" ];
-          labels = { inherit vm; };
-        }) domains;
+        # Short, to show spikes.
+        scrape_interval = "5s";
+        static_configs = vmTargets 9100;
+      }
+      {
+        job_name = "caddy";
+        scrape_interval = "5s";
+        static_configs = vmTargets 2020;
       }
       {
         job_name = "app";
         metrics_path = "/probe";
         params.module = [ "http" ];
-        static_configs = [ { targets = lib.concatLists (lib.attrValues domains); } ];
+        static_configs = [ { targets = appDomains; } ];
         # Prometheus asks the blackbox exporter, which makes the request to the app.
         relabel_configs = [
           {
@@ -76,6 +87,8 @@ in
           uid = "prometheus";
           type = "prometheus";
           url = "http://127.0.0.1:9090";
+          # The scrape interval of the VMs, from which Grafana picks the range of a rate.
+          jsonData.timeInterval = "5s";
         }
       ];
       dashboards.settings.providers = [ { options.path = ./dashboards; } ];
