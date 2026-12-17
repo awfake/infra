@@ -35,6 +35,39 @@
     linger = true;
   };
 
+  # CPU, memory and network of each container, for servers/ri-monitoring. Behind Caddy, because its own
+  # web UI also shows the VM's processes.
+  services.cadvisor = {
+    enable = true;
+    port = 9101;
+    extraOptions = [
+      "-docker=unix:///run/cadvisor/deploy/docker.sock"
+      # Docker's own containerd, which holds the images.
+      "-containerd=/run/cadvisor/deploy/docker/containerd/containerd.sock"
+      "-docker_only"
+      # As often as it is read. By default, it measures idle containers less often.
+      "-housekeeping_interval=5s"
+      "-allow_dynamic_housekeeping=false"
+      "-enable_metrics=cpu,memory,network"
+      "-store_container_labels=false"
+      "-whitelisted_container_labels=com.docker.compose.project,com.docker.compose.service"
+    ];
+  };
+  systemd.services.cadvisor = {
+    serviceConfig.RuntimeDirectory = "cadvisor";
+    # It looks for Docker only once, when it starts.
+    preStart = ''
+      ln -sfn "/run/user/$(id -u deploy)" /run/cadvisor/deploy
+      until [ -S /run/cadvisor/deploy/docker.sock ]; do sleep 1; done
+    '';
+  };
+  services.caddy.virtualHosts.":2020".extraConfig = ''
+    handle /containers {
+      rewrite * /metrics
+      reverse_proxy 127.0.0.1:9101
+    }
+  '';
+
   # Removes the images of earlier deploys: rootless Docker has no automatic cleanup. A system unit,
   # so a switch starts its timer; a user unit would wait for the next boot. Takes the lock of
   # deploy-app.yml alone: a deploy's image has no container between its pull and its start.

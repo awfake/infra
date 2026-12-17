@@ -9,16 +9,23 @@
 
   config.services.caddy = {
     enable = true;
-    # Request counts, which servers/ri-monitoring reads.
-    globalConfig = "metrics";
-    extraConfig = ''
-      :2020 {
-        metrics
+    # Request counts per domain.
+    globalConfig = ''
+      metrics {
+        per_host
       }
     '';
-    virtualHosts = lib.mapAttrs' (
-      domain: port:
-      lib.nameValuePair "http://${domain}" { extraConfig = "reverse_proxy 127.0.0.1:${toString port}"; }
-    ) config.reverseProxy.domains;
+    virtualHosts =
+      lib.mapAttrs' (
+        domain: port:
+        lib.nameValuePair "http://${domain}" { extraConfig = "reverse_proxy 127.0.0.1:${toString port}"; }
+      ) config.reverseProxy.domains
+      // {
+        # What servers/ri-monitoring reads.
+        ":2020" = {
+          logFormat = null;
+          extraConfig = "metrics /metrics";
+        };
+      };
   };
 }
