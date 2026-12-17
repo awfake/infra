@@ -11,7 +11,8 @@
   "panels": [
     {
       "type": "timeseries",
-      "title": "Requests per second",
+      "title": "Requests",
+      "description": "Each bar is the number of requests in its slice of time.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -23,18 +24,22 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(caddy_http_requests_total{vm=\"ri-www\", handler=\"subroute\"}[$__rate_interval]))",
+          "expr": "clamp_min((sum(caddy_http_requests_total{vm=\"ri-www\", handler=\"subroute\"}) or 0 * sum(up{job=\"caddy\", vm=\"ri-www\"} == 1)) - (sum(caddy_http_requests_total{vm=\"ri-www\", handler=\"subroute\"} offset $__interval) or 0 * sum(up{job=\"caddy\", vm=\"ri-www\"} offset $__interval == 1)), 0)",
           "legendFormat": "Requests"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "reqps",
+          "unit": "short",
           "min": 0,
           "custom": {
-            "fillOpacity": 10,
+            "drawStyle": "bars",
+            "barAlignment": -1,
+            "fillOpacity": 80,
+            "lineWidth": 1,
             "showPoints": "never"
-          }
+          },
+          "decimals": 0
         },
         "overrides": []
       },
@@ -47,13 +52,166 @@
           "mode": "multi"
         }
       },
-      "id": 1,
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 24,
+        "w": 8,
         "h": 8
-      }
+      },
+      "maxDataPoints": 360,
+      "id": 1
+    },
+    {
+      "type": "timeseries",
+      "title": "Errors",
+      "description": "Each bar is the number of failed requests in its slice of time.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "clamp_min((sum(caddy_http_request_duration_seconds_count{vm=\"ri-www\", handler=\"subroute\", code=~\"5..\"}) or 0 * sum(up{job=\"caddy\", vm=\"ri-www\"} == 1)) - (sum(caddy_http_request_duration_seconds_count{vm=\"ri-www\", handler=\"subroute\", code=~\"5..\"} offset $__interval) or 0 * sum(up{job=\"caddy\", vm=\"ri-www\"} offset $__interval == 1)), 0)",
+          "legendFormat": "Server errors (5xx)"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "clamp_min((sum(caddy_http_request_duration_seconds_count{vm=\"ri-www\", handler=\"subroute\", code=~\"4..\"}) or 0 * sum(up{job=\"caddy\", vm=\"ri-www\"} == 1)) - (sum(caddy_http_request_duration_seconds_count{vm=\"ri-www\", handler=\"subroute\", code=~\"4..\"} offset $__interval) or 0 * sum(up{job=\"caddy\", vm=\"ri-www\"} offset $__interval == 1)), 0)",
+          "legendFormat": "Client errors (4xx)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "barAlignment": -1,
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal"
+            }
+          },
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Server errors (5xx)"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Client errors (4xx)"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 8,
+        "h": 8
+      },
+      "maxDataPoints": 360,
+      "id": 2
+    },
+    {
+      "type": "timeseries",
+      "title": "Response time",
+      "description": "Half of the requests are faster than the median, 95% are faster than p95.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(caddy_http_request_duration_seconds_bucket{vm=\"ri-www\", handler=\"subroute\"}[$__rate_interval])))",
+          "legendFormat": "Median"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(caddy_http_request_duration_seconds_bucket{vm=\"ri-www\", handler=\"subroute\"}[$__rate_interval])))",
+          "legendFormat": "p95"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": {
+            "fillOpacity": 0,
+            "spanNulls": true,
+            "showPoints": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 8,
+        "h": 8
+      },
+      "id": 3
     },
     {
       "type": "timeseries",
@@ -103,7 +261,7 @@
           "mode": "multi"
         }
       },
-      "id": 2,
+      "id": 4,
       "gridPos": {
         "x": 0,
         "y": 8,
@@ -206,7 +364,7 @@
           "mode": "multi"
         }
       },
-      "id": 3,
+      "id": 5,
       "gridPos": {
         "x": 12,
         "y": 8,
@@ -309,7 +467,7 @@
           "mode": "multi"
         }
       },
-      "id": 4,
+      "id": 6,
       "gridPos": {
         "x": 0,
         "y": 16,
@@ -364,7 +522,7 @@
           "mode": "multi"
         }
       },
-      "id": 5,
+      "id": 7,
       "gridPos": {
         "x": 12,
         "y": 16,
