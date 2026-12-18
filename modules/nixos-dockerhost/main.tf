@@ -43,6 +43,39 @@ module "dns" {
   domains = [for slot in var.slots : slot.domain]
 }
 
+# Tofu's own key, for the provisioners below.
+data "tls_public_key" "host" {
+  private_key_openssh = var.host.private_key
+}
+
+locals {
+  authorized_keys = concat(
+    [nonsensitive(trimspace(data.tls_public_key.host.public_key_openssh))],
+    [for slot in module.slot : slot.authorized_key],
+  )
+}
+
+# The keys that sshd lets in as "deploy": tofu's, and each slot's, which can only run
+# templates/nixos/dockerhost-deploy-agent.py. Root owns the file, so nothing that runs as "deploy" can
+# add a key to it.
+resource "terraform_data" "authorized_keys" {
+  triggers_replace = [local.authorized_keys, var.host.id]
+
+  provisioner "local-exec" {
+    environment = {
+      HOST     = nonsensitive(var.host.host)
+      HOST_KEY = nonsensitive(var.host.host_key)
+      KEYS     = join("\n", local.authorized_keys)
+    }
+    command = <<-EOT
+      known_hosts=$(mktemp) && trap 'rm -f "$known_hosts"' EXIT
+      echo "$HOST $HOST_KEY" >"$known_hosts"
+      printf '%s\n' "$KEYS" | ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$known_hosts" -o LogLevel=ERROR "root@$HOST" \
+        'umask 022 && cat >/etc/ssh/authorized_keys.d/deploy'
+    EOT
+  }
+}
+
 # Removes every compose project on the VM that is not a slot, with its volumes: a removed slot, or one
 # deployed around deploy-app.yml. Runs when the slots change, rather than as a destroy provisioner of
 # each slot: that one would also run when a slot's resource is only replaced.
@@ -57,6 +90,9 @@ resource "terraform_data" "remove_other_projects" {
     host_key    = var.host.host_key
     timeout     = "30s"
   }
+
+  # A new VM lets tofu's key in only after this.
+  depends_on = [terraform_data.authorized_keys]
 
   provisioner "remote-exec" {
     inline = [<<-EOT

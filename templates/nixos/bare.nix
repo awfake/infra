@@ -6,14 +6,14 @@
   services.openssh.settings = {
     PasswordAuthentication = false;
   };
-
+  # Don't respect authorized_keys from users' /home directories.
+  services.openssh.authorizedKeysInHomedir = false;
   services.openssh.hostKeys = [
     {
       type = "ed25519";
       path = "/etc/ssh/ssh_host_ed25519_key";
     }
   ];
-
   users.users.root.openssh.authorizedKeys.keyFiles = [ ./root-key.pub ];
 
   services.cloud-init.settings = {
@@ -23,7 +23,7 @@
 
   security.sudo.enable = false;
 
-  # Each provider filters traffic in front of the VM: the on-prem LAN, a cloud firewall.
+  # We use cloud provider's firewall instead.
   networking.firewall.enable = false;
 
   # --- Rescue
@@ -77,5 +77,6 @@
   # servers/ri-monitoring reads it on port 9100, over NetBird.
   services.prometheus.exporters.node.enable = true;
 
+  # Change it in `flake.nix`, not here!
   system.stateVersion = "26.05";
 }

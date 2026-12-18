@@ -57,8 +57,8 @@ reboot_once() {
   systemctl --no-block reboot
 }
 
-# Takes the lock of app deploys (deploy-app.yml) until this script ends: a switch may restart Docker
-# or reboot the VM under a running deploy.
+# Takes the lock of app deploys (templates/nixos/dockerhost-deploy-agent.py) until this script ends: a
+# switch may restart Docker or reboot the VM under a running deploy.
 lock_deploys() {
   local dir
   # No user or no runtime directory: not a Docker host, or its Docker does not run yet.
@@ -72,7 +72,7 @@ lock_deploys() {
   fi
 }
 
-# Cloud-init must finish first: it creates the "deploy" user that the system may take over.
+# Cloud-init must finish first, so that it does not change the VM while the system switches.
 cloud-init status --wait >/dev/null || true
 
 lock_deploys

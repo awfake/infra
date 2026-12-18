@@ -49,7 +49,8 @@ module "site" {
   source = "../onprem-hypervisor"
 }
 
-# Only this server's state holds the private key, so the VM trusts nothing but its own deploys.
+# Tofu's own key for the user "deploy" of a Docker host. modules/nixos-dockerhost lets it in. Only this
+# server's state holds the private key.
 resource "tls_private_key" "deploy" {
   algorithm = "ED25519"
 }
@@ -123,13 +124,6 @@ resource "proxmox_virtual_environment_vm" "this" {
     }
     dns {
       servers = module.site.dns
-    }
-    dynamic "user_account" {
-      for_each = local.nixos ? [1] : []
-      content {
-        username = "deploy"
-        keys     = [trimspace(tls_private_key.deploy.public_key_openssh)]
-      }
     }
   }
 }

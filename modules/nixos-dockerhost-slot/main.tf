@@ -1,6 +1,6 @@
 # Lets an app repository deploy to one slot of a VM. A slot is one compose project on the VM and one
-# GitHub environment of its app repo, <server>-<slot>, which gets the VM's hostname, its host key, its
-# deploy key and the slot's name and port.
+# GitHub environment of its app repo, <server>-<slot>, which gets the VM's hostname, its host key and
+# the slot's deploy key.
 # deploy-app.yml reads them, so the app deploys over SSH from its own workflow run.
 
 terraform {
@@ -9,6 +9,9 @@ terraform {
       source  = "integrations/github"
       version = "6.13.0"
     }
+    tls = {
+      source = "hashicorp/tls"
+    }
   }
 }
 
@@ -16,12 +19,9 @@ variable "host" {
   description = "The VM module's `connection` output."
   sensitive   = true
   type = object({
-    id          = string
-    host        = string
-    user        = string
-    private_key = string
-    host_key    = string
-    hostname    = string
+    user     = string
+    host_key = string
+    hostname = string
   })
 }
 
@@ -102,11 +102,16 @@ resource "github_repository_environment_deployment_policy" "this" {
   tag_pattern    = each.value.tag
 }
 
+# A key per slot, so that an app repo can deploy to its own slots only.
+resource "tls_private_key" "deploy" {
+  algorithm = "ED25519"
+}
+
 resource "github_actions_environment_secret" "key" {
   repository  = var.slot.repo
   environment = github_repository_environment.this.environment
   secret_name = "DEPLOY_SSH_KEY"
-  value       = var.host.private_key
+  value       = tls_private_key.deploy.private_key_openssh
 }
 
 resource "github_actions_environment_variable" "target" {
@@ -123,16 +128,8 @@ resource "github_actions_environment_variable" "host_key" {
   value         = nonsensitive(var.host.host_key)
 }
 
-resource "github_actions_environment_variable" "slot" {
-  repository    = var.slot.repo
-  environment   = github_repository_environment.this.environment
-  variable_name = "DEPLOY_SLOT"
-  value         = var.name
-}
-
-resource "github_actions_environment_variable" "port" {
-  repository    = var.slot.repo
-  environment   = github_repository_environment.this.environment
-  variable_name = "DEPLOY_PORT"
-  value         = var.slot.port
+# The key's line in the VM's authorized_keys. sshd runs this command whatever the client asks for, so
+# the slot and the port are not the client's to choose.
+output "authorized_key" {
+  value = "command=\"/run/current-system/sw/bin/dockerhost-deploy-agent ${var.name} ${var.slot.port}\",restrict ${trimspace(tls_private_key.deploy.public_key_openssh)}"
 }

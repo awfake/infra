@@ -4,11 +4,25 @@
   pkgs,
   ...
 }:
+let
+  deployAgent = pkgs.writers.writePython3Bin "dockerhost-deploy-agent" {
+    libraries = [ pkgs.python3Packages.pyyaml ];
+    makeWrapperArgs = [
+      "--prefix"
+      "PATH"
+      ":"
+      (pkgs.lib.makeBinPath [ config.virtualisation.docker.rootless.package ])
+    ];
+  } (builtins.readFile ./dockerhost-deploy-agent.py);
+in
 {
   imports = [ ./bare.nix ];
 
   # Apps are deployed as "deploy" to its own rootless Docker, so a compose file cannot get root on the
-  # VM, not even with a privileged container or a mount of /. The VM module gives "deploy" its SSH key.
+  # VM, not even with a privileged container or a mount of /. modules/nixos-dockerhost lets
+  # in the key of tofu, and a key per slot, which can only run this.
+  environment.systemPackages = [ deployAgent ];
+
   virtualisation.docker.rootless = {
     enable = true;
     extraPackages = [ pkgs.passt ];
@@ -70,7 +84,7 @@
 
   # Removes the images of earlier deploys: rootless Docker has no automatic cleanup. A system unit,
   # so a switch starts its timer; a user unit would wait for the next boot. Takes the lock of
-  # deploy-app.yml alone: a deploy's image has no container between its pull and its start.
+  # the deploy agent (dockerhost-deploy-agent.py) alone: a deploy's image has no container between its pull and its start.
   systemd.services.docker-image-prune = {
     startAt = "hourly";
     path = [

@@ -48,7 +48,8 @@ data "digitalocean_image" "template" {
   source = "user"
 }
 
-# Only this server's state holds the private key, so the VM trusts nothing but its own deploys.
+# Tofu's own key for the user "deploy" of a Docker host. modules/nixos-dockerhost lets it in. Only this
+# server's state holds the private key.
 resource "tls_private_key" "deploy" {
   algorithm = "ED25519"
 }
@@ -58,10 +59,6 @@ resource "digitalocean_droplet" "this" {
   region = module.site.region
   size   = var.size
   image  = data.digitalocean_image.template.id
-
-  user_data = "#cloud-config\n${yamlencode({
-    users = [{ name = "deploy", ssh_authorized_keys = [trimspace(tls_private_key.deploy.public_key_openssh)] }]
-  })}"
 
   lifecycle {
     # A new image forces a new droplet. Running VMs get template changes through the NixOS update.

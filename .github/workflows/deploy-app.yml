@@ -1,37 +1,27 @@
-# Builds an app's image from the commit the workflow runs on, unless the app uses published images
-# only, and deploys it to one of the app's slots over SSH. Called from app repositories: "github",
-# "vars" and "secrets" here are the calling repository's.
-#
-# A slot is a GitHub environment of the app repo, <server>-<slot>. Infra gives it the server's hostname
-# and keys, and the slot's name and port (DEPLOY_TARGET, DEPLOY_HOST_KEY, DEPLOY_SSH_KEY, DEPLOY_SLOT,
-# DEPLOY_PORT, see modules/nixos-dockerhost-slot). GitHub records each deploy in that environment.
-# Each of the app's secrets named ENV_<NAME> is ${<NAME>} in compose.yml. An environment secret
-# overrides a repository secret of the same name, for one slot.
 name: deploy-app
 
 on:
   workflow_call:
     inputs:
       environment:
-        description: <server>-<slot>, from the server's slots.json in infra.
+        description: <server>-<slot>
         type: string
         required: true
       compose:
-        description: dev, staging, prod, ... Deploys infra/<compose>/compose.yml from this repo.
+        description: infra/<compose>/compose.yml from app's repo.
         type: string
         required: true
       dockerfile:
-        description: Empty for an app whose compose.yml uses published images only.
+        description: (Optional) Path to the Dockerfile that builds the app.
         type: string
         default: docker/Dockerfile
       wait-timeout:
-        description: Seconds the app's services have to get healthy, e.g. longer for a first start that migrates a database.
+        description: (Optional) Time, in seconds, that the app has to get healthy. Only relevant if a healthcheck was defined. Max is 600.
         type: number
         default: 30
 
 jobs:
-  # A job of its own: the deploy job waits for the environment's approval, if it has one, and its
-  # token, which the server gets, cannot push images.
+  # Builds the Docker image.
   build:
     if: inputs.dockerfile != ''
     runs-on: ubuntu-latest
@@ -39,7 +29,6 @@ jobs:
       contents: read
       packages: write
     env:
-      # The commit tag never moves. The app's compose.yml uses it as ${IMAGE_TAG}.
       IMAGE: ghcr.io/${{ github.repository }}:${{ github.sha }}
       DOCKERFILE: ${{ inputs.dockerfile }}
     steps:
@@ -50,16 +39,17 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          # The label links a new package to the app repo. Without it, the token cannot push to the
-          # package once it exists. BuildKit adds a provenance manifest by default, which the
-          # registry lists as a second, untagged version on every push.
-          docker build -f "$DOCKERFILE" -t "$IMAGE" --provenance=false \
-            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
+          docker build \
+            -f "$DOCKERFILE" \
+            -t "$IMAGE" \
+            --provenance=false \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            .
           docker push "$IMAGE"
 
+  # Deploys to the remote server through SSH.
   deploy:
     needs: build
-    # Also when the build was skipped.
     if: ${{ !cancelled() && !failure() }}
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
@@ -71,28 +61,26 @@ jobs:
     env:
       ENVIRONMENT: ${{ inputs.environment }}
       COMPOSE: ${{ inputs.compose }}
-      DEPLOY_SLOT: ${{ vars.DEPLOY_SLOT }}
       DEPLOY_TARGET: ${{ vars.DEPLOY_TARGET }}
       DEPLOY_HOST_KEY: ${{ vars.DEPLOY_HOST_KEY }}
-      DEPLOY_PORT: ${{ vars.DEPLOY_PORT }}
       WAIT_TIMEOUT: ${{ inputs.wait-timeout }}
-      # Server hostnames only resolve over NetBird. "secrets" cannot be used in a step's "if".
       NETBIRD_SETUP_KEY: ${{ secrets.NETBIRD_SETUP_KEY }}
     steps:
       - uses: actions/checkout@v7
-
-      # Not ./.github/actions: in a called workflow, that is the app repository.
-      - uses: awfake/infra/.github/actions/netbird@main
-        if: env.NETBIRD_SETUP_KEY != ''
-        with:
-          setup-key: ${{ secrets.NETBIRD_SETUP_KEY }}
-          management-url: ${{ vars.NETBIRD_MANAGEMENT_URL }}
 
       - name: Check request
         run: |
           [[ -n $DEPLOY_TARGET ]] || { echo "::error::Slot '$ENVIRONMENT' does not exist."; exit 1; }
           [[ -f infra/$COMPOSE/compose.yml ]] || { echo "::error::infra/$COMPOSE/compose.yml does not exist."; exit 1; }
 
+      # Don't use relative workflow paths, because `deploy-app` is ran by the app's repository.
+      - uses: awfake/infra/.github/actions/netbird@main
+        if: env.NETBIRD_SETUP_KEY != ''
+        with:
+          setup-key: ${{ secrets.NETBIRD_SETUP_KEY }}
+          management-url: ${{ vars.NETBIRD_MANAGEMENT_URL }}
+
+      # Don't use relative workflow paths, because `deploy-app` is ran by the app's repository.
       - uses: awfake/infra/.github/actions/netbird/wait@main
         if: env.NETBIRD_SETUP_KEY != ''
 
@@ -102,64 +90,45 @@ jobs:
           SECRETS: ${{ toJSON(secrets) }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          # Install SSH key.
           install -m 600 -D /dev/stdin ~/.ssh/deploy <<<"$DEPLOY_SSH_KEY"
-          # Only the VM that infra made has this host key, so nothing else can take the deploy.
           echo "${DEPLOY_TARGET#*@} $DEPLOY_HOST_KEY" >~/.ssh/deploy_known_hosts
-          ssh=(-i ~/.ssh/deploy -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/deploy_known_hosts"
-            -o LogLevel=ERROR -o ConnectTimeout=1)
 
-          # NetBird's DNS and connections take a moment to work after the join. Not ConnectionAttempts:
-          # ssh does not try again when the hostname does not resolve.
-          for attempt in {1..12}; do
-            ssh "${ssh[@]}" "$DEPLOY_TARGET" true && break
-            if [[ $attempt == 12 ]]; then
-              echo "::error::No SSH to $DEPLOY_TARGET. This repo needs the secret NETBIRD_SETUP_KEY, with a key whose group reaches the NetBird group 'servers' on port 22."
+          # See `dockerhost-deploy-agent.py`.
+          dockerhost_deploy_agent() {
+            ssh -T \
+              -i ~/.ssh/deploy \
+              -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile="$HOME/.ssh/deploy_known_hosts" \
+              -o LogLevel=ERROR \
+              -o ConnectTimeout=1 \
+              "$DEPLOY_TARGET" "$@"
+          }
+
+          # NetBird's DNS and connections need a moment before they work.
+          for attempt in {1..5}; do
+            if dockerhost_deploy_agent ping; then
+              break
+            fi
+
+            if [[ $attempt == 5 ]]; then
+              echo "::error::Failed to connect to $DEPLOY_TARGET through SSH."
               exit 1
             fi
+
             sleep 1
           done
 
-          # The VM pulls with this job's login, which can only read this repo's packages. The user's
-          # runtime directory is in memory, and the script below deletes the login after the pull.
-          auth_dir="/run/user/\$(id -u)/deploy-auth/$DEPLOY_SLOT"
           auth=$(printf '%s' "$GITHUB_ACTOR:$GITHUB_TOKEN" | base64 -w0)
-          ssh "${ssh[@]}" "$DEPLOY_TARGET" \
-            "mkdir -p compose/$DEPLOY_SLOT && mkdir -p -m 700 $auth_dir && cat >$auth_dir/config.json" \
-            <<<"{\"auths\":{\"ghcr.io\":{\"auth\":\"$auth\"}}}"
+          dockerhost_deploy_agent login <<<"$auth"
 
-          scp "${ssh[@]}" "infra/$COMPOSE/compose.yml" "$DEPLOY_TARGET:compose/$DEPLOY_SLOT/compose.yml"
-          # Through stdin, so it is in no command line on the VM. Compose reads .env by itself.
+          # Update `compose.yml` on remote.
+          dockerhost_deploy_agent compose <"infra/$COMPOSE/compose.yml"
+
+          # Update `.env` on remote.
           # Double quotes with \, " and $ escaped keep any value as it is, newlines included.
-          jq -r 'to_entries[] | select(.key | startswith("ENV_"))
-            | "\(.key[4:])=\"\(.value | gsub("(?<c>[\\\\\"$])"; "\\\(.c)"))\""' <<<"$SECRETS" |
-            ssh "${ssh[@]}" "$DEPLOY_TARGET" "umask 077 && cat >compose/$DEPLOY_SLOT/.env"
-
-          ssh "${ssh[@]}" "$DEPLOY_TARGET" bash -s -- "$DEPLOY_SLOT" "$GITHUB_SHA" "$DEPLOY_PORT" "$WAIT_TIMEOUT" <<'EOF'
-          set -euo pipefail
-          slot=$1
-          tag=$2
-          port=$3
-          wait_timeout=$4
-
-          export DOCKER_CONFIG=/run/user/$(id -u)/deploy-auth/$slot
-          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
-
-          # Deploys share this lock, so they run side by side. Infra takes it alone, and each side waits
-          # for the other: its image cleanup (templates/nixos/dockerhost-rootless.nix) would delete an
-          # image that is pulled but not started yet, and its NixOS switch (modules/nixos/switch-vm.sh)
-          # may restart Docker. The lock is the directory itself, so root can take it without leaving a
-          # file the user cannot open.
-          exec 9<"/run/user/$(id -u)"
-          if ! flock -sn 9; then
-            echo "::notice::An infra run or the image cleanup is using the server. This deploy waits for it, which can take a few minutes."
-            flock -s 9
-          fi
-
-          # </dev/null: bash reads this script from stdin, and docker must not read the rest of it.
-          # Restarts after the deploy use the images already pulled, so they need no login.
-          # compose.yml picks the image with ${IMAGE_TAG} and publishes ${PORT}.
-          # --wait: fails the deploy if a service with a healthcheck does not get healthy. Without a
-          # healthcheck it checks nothing: a container that restarts in a loop still passes.
-          IMAGE_TAG=$tag PORT=$port docker compose -p "$slot" -f "compose/$slot/compose.yml" \
-            up -d --remove-orphans --wait --wait-timeout "$wait_timeout" </dev/null
-          EOF
+          env_file=$(jq -r 'to_entries[] | select(.key | startswith("ENV_"))
+            | "\(.key[4:])=\"\(.value | gsub("(?<c>[\\\\\"$])"; "\\\(.c)"))\""' <<<"$SECRETS")
+          dockerhost_deploy_agent env <<<"$env_file"
+          
+          dockerhost_deploy_agent up "$GITHUB_SHA" "$WAIT_TIMEOUT"
