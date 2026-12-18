@@ -76,6 +76,16 @@
   # --- Monitoring
   # servers/ri-monitoring reads it on port 9100, over NetBird.
   services.prometheus.exporters.node.enable = true;
+  # CPU per process, read on port 9256. Without a rule, the exporter tracks no process at all.
+  services.prometheus.exporters.process = {
+    enable = true;
+    settings.process_names = [
+      {
+        name = "{{.Comm}}";
+        cmdline = [ ".+" ];
+      }
+    ];
+  };
 
   # Change it in `flake.nix`, not here!
   system.stateVersion = "26.05";

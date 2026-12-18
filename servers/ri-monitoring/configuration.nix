@@ -71,6 +71,11 @@ in
         static_configs = vmTargets 9100 (lib.attrNames servers);
       }
       {
+        job_name = "process";
+        scrape_interval = "5s";
+        static_configs = vmTargets 9256 (lib.attrNames servers);
+      }
+      {
         job_name = "caddy";
         scrape_interval = "5s";
         static_configs = vmTargets 2020 (lib.attrNames servers);

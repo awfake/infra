@@ -158,8 +158,7 @@ def compose(*args, tag, **kwargs):
 
 def up(tag, wait_timeout):
     MAX_WAIT_TIMEOUT = 600
-    if not (re.fullmatch("[0-9]+", wait_timeout)
-            and int(wait_timeout) <= MAX_WAIT_TIMEOUT):
+    if not (re.fullmatch("[0-9]+", wait_timeout) and int(wait_timeout) <= MAX_WAIT_TIMEOUT):
         fail(f"wait-timeout must be at most {MAX_WAIT_TIMEOUT} seconds.")
     guard_against_parallel_deploy()
     try:

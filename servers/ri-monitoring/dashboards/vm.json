@@ -166,6 +166,15 @@
           },
           "expr": "1 - rate(node_cpu_seconds_total{vm=\"@vm@\", mode=\"idle\"}[$__rate_interval]) and on (vm) count by (vm) (node_cpu_seconds_total{vm=\"@vm@\", mode=\"idle\"}) > 1",
           "legendFormat": "Core {{cpu}}"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "topk(5, sum by (groupname) (rate(namedprocess_namegroup_cpu_seconds_total{vm=\"@vm@\"}[$__rate_interval]))) / scalar(count(node_cpu_seconds_total{vm=\"@vm@\", mode=\"idle\"}))",
+          "legendFormat": "{{groupname}}"
         }
       ],
       "fieldConfig": {
@@ -186,7 +195,8 @@
           "placement": "bottom"
         },
         "tooltip": {
-          "mode": "multi"
+          "mode": "multi",
+          "sort": "desc"
         }
       },
       "id": 2,

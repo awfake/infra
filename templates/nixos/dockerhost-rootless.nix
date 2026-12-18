@@ -7,6 +7,7 @@
 let
   deployAgent = pkgs.writers.writePython3Bin "dockerhost-deploy-agent" {
     libraries = [ pkgs.python3Packages.pyyaml ];
+    flakeIgnore = [ "E501" ];
     makeWrapperArgs = [
       "--prefix"
       "PATH"
