@@ -125,6 +125,7 @@ in
 
   services.grafana = {
     enable = true;
+    declarativePlugins = [ pkgs.grafanaPlugins.victoriametrics-logs-datasource ];
     settings = {
       server.domain = "grafana.awfake.internal";
       # No accounts: NetBird decides who gets here, and dashboards are provisioned from dashboards/.
@@ -143,6 +144,12 @@ in
           url = "http://127.0.0.1:9090";
           # The scrape interval of the VMs, from which Grafana picks the range of a rate.
           jsonData.timeInterval = "5s";
+        }
+        {
+          name = "VictoriaLogs";
+          uid = "victorialogs";
+          type = "victoriametrics-logs-datasource";
+          url = "http://logs.awfake.internal";
         }
       ];
       dashboards.settings.providers = [ { options.path = dashboards; } ];
