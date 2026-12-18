@@ -125,7 +125,10 @@ in
 
   services.grafana = {
     enable = true;
-    declarativePlugins = [ pkgs.grafanaPlugins.victoriametrics-logs-datasource ];
+    declarativePlugins = with pkgs.grafanaPlugins; [
+      prometheus
+      victoriametrics-logs-datasource
+    ];
     settings = {
       server.domain = "grafana.awfake.internal";
       # No accounts: NetBird decides who gets here, and dashboards are provisioned from dashboards/.
