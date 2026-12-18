@@ -3,7 +3,7 @@ module "vm" {
   name     = "ri-www"
   template = "nixos-onprem"
   cores    = 1
-  memory   = 2048
+  memory   = 1024
   disk     = 10
 }
 

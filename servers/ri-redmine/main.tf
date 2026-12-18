@@ -3,7 +3,7 @@ module "vm" {
   name     = "ri-redmine"
   template = "nixos-onprem"
   cores    = 2
-  memory   = 2048
+  memory   = 1024
   disk     = 20
 }
 
