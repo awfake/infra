@@ -130,6 +130,7 @@ in
       # Required, but it only encrypts data source passwords, and there are none.
       security.secret_key = "unused";
       dashboards.default_home_dashboard_path = "${dashboard ./dashboards/system-summary.json}";
+      "log.console".format = "json";
     };
     provision = {
       datasources.settings.datasources = [

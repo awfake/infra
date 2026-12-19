@@ -55,6 +55,7 @@
       enable = true;
       setupKeyFile = "/var/lib/netbird-join/setup-key";
     };
+    clients.default.environment.NB_LOG_FORMAT = "json";
   };
   systemd.services.netbird-login = {
     # Only join if the setup key file is on the VM.
