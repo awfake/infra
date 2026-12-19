@@ -43,6 +43,7 @@ let
     logger = {
       console = 1;
       level = "information";
+      formatting.type = "json";
     };
     # The rest of the VM needs memory too.
     max_server_memory_usage_to_ram_ratio = 0.5;
