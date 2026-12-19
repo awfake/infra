@@ -1,0 +1,66 @@
+{
+  "type": "timeseries",
+  "title": "Open files",
+  "datasource": {
+    "type": "victoriametrics-metrics-datasource",
+    "uid": "victoriametrics"
+  },
+  "targets": [
+    {
+      "refId": "A",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "topk(5, max by (groupname) (namedprocess_namegroup_worst_fd_ratio{vm=\"${vm}\"}))",
+      "legendFormat": "{{groupname}} (of limit)"
+    },
+    {
+      "refId": "B",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "max(node_filefd_allocated{vm=\"${vm}\"})",
+      "legendFormat": "Total"
+    }
+  ],
+  "fieldConfig": {
+    "defaults": {
+      "unit": "percentunit",
+      "min": 0,
+      "custom": {
+        "fillOpacity": 10,
+        "showPoints": "never"
+      }
+    },
+    "overrides": [
+      {
+        "matcher": {
+          "id": "byName",
+          "options": "Total"
+        },
+        "properties": [
+          {
+            "id": "unit",
+            "value": "short"
+          },
+          {
+            "id": "custom.axisPlacement",
+            "value": "right"
+          }
+        ]
+      }
+    ]
+  },
+  "options": {
+    "legend": {
+      "showLegend": false,
+      "placement": "bottom"
+    },
+    "tooltip": {
+      "mode": "multi",
+      "sort": "desc"
+    }
+  }
+}

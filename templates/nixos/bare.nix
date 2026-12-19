@@ -48,6 +48,24 @@
     options = "--delete-older-than 14d";
   };
 
+  # The default soft limit of 1024 open files is too low for busy apps and databases. The user
+  # manager is for the containers of rootless Docker.
+  systemd.settings.Manager.DefaultLimitNOFILE = 1048576;
+  systemd.user.settings.Manager.DefaultLimitNOFILE = 1048576;
+  # SSH and console logins. In limits.conf, "*" does not include root.
+  security.pam.loginLimits =
+    map
+      (domain: {
+        inherit domain;
+        type = "-";
+        item = "nofile";
+        value = "1048576";
+      })
+      [
+        "*"
+        "root"
+      ];
+
   # --- NetBird
   services.netbird = {
     enable = true;
