@@ -75,9 +75,6 @@
       data_dir = "/var/lib/vector";
       sources.journald = {
         type = "journald";
-        # Only for the first start: systemd-journal-upload already sent the older entries.
-        # Later starts continue from Vector's checkpoint.
-        since_now = true;
       };
       transforms.parse = {
         type = "remap";
