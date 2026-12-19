@@ -1,0 +1,40 @@
+{
+  "type": "timeseries",
+  "title": "Peer status updates",
+  "description": "Peers that go online or offline, by result.",
+  "datasource": {
+    "type": "victoriametrics-metrics-datasource",
+    "uid": "victoriametrics"
+  },
+  "targets": [
+    {
+      "refId": "A",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "sum by (operation, outcome) (rate(management_account_peer_status_update_counter_total{job=\"netbird\"}[$__rate_interval]))",
+      "legendFormat": "{{operation}} {{outcome}}"
+    }
+  ],
+  "fieldConfig": {
+    "defaults": {
+      "unit": "ops",
+      "min": 0,
+      "custom": {
+        "fillOpacity": 10,
+        "showPoints": "never"
+      }
+    },
+    "overrides": []
+  },
+  "options": {
+    "legend": {
+      "showLegend": true,
+      "placement": "bottom"
+    },
+    "tooltip": {
+      "mode": "multi"
+    }
+  }
+}

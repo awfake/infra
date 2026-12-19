@@ -1,0 +1,65 @@
+{
+  "type": "stat",
+  "title": "Management server",
+  "datasource": {
+    "type": "victoriametrics-metrics-datasource",
+    "uid": "victoriametrics"
+  },
+  "targets": [
+    {
+      "refId": "A",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "max(up{job=\"netbird\"})",
+      "instant": true,
+      "range": false
+    }
+  ],
+  "fieldConfig": {
+    "defaults": {
+      "mappings": [
+        {
+          "type": "value",
+          "options": {
+            "0": {
+              "text": "● Down",
+              "color": "red"
+            },
+            "1": {
+              "text": "● Up",
+              "color": "green"
+            }
+          }
+        }
+      ],
+      "color": {
+        "mode": "thresholds"
+      },
+      "thresholds": {
+        "mode": "absolute",
+        "steps": [
+          {
+            "color": "red",
+            "value": null
+          },
+          {
+            "color": "green",
+            "value": 1
+          }
+        ]
+      }
+    },
+    "overrides": []
+  },
+  "options": {
+    "graphMode": "none",
+    "colorMode": "value",
+    "reduceOptions": {
+      "calcs": [
+        "lastNotNull"
+      ]
+    }
+  }
+}

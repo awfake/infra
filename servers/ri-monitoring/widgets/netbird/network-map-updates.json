@@ -1,0 +1,40 @@
+{
+  "type": "timeseries",
+  "title": "Network map updates",
+  "description": "Changes that send a new network map to the peers, by what changed.",
+  "datasource": {
+    "type": "victoriametrics-metrics-datasource",
+    "uid": "victoriametrics"
+  },
+  "targets": [
+    {
+      "refId": "A",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "sum by (resource, operation) (rate(management_account_update_account_peers_counter_total{job=\"netbird\"}[$__rate_interval]))",
+      "legendFormat": "{{resource}} {{operation}}"
+    }
+  ],
+  "fieldConfig": {
+    "defaults": {
+      "unit": "ops",
+      "min": 0,
+      "custom": {
+        "fillOpacity": 10,
+        "showPoints": "never"
+      }
+    },
+    "overrides": []
+  },
+  "options": {
+    "legend": {
+      "showLegend": true,
+      "placement": "bottom"
+    },
+    "tooltip": {
+      "mode": "multi"
+    }
+  }
+}

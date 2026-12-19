@@ -1,0 +1,103 @@
+{
+  "type": "timeseries",
+  "title": "Signal messages",
+  "description": "Messages that peers send to each other to connect.",
+  "datasource": {
+    "type": "victoriametrics-metrics-datasource",
+    "uid": "victoriametrics"
+  },
+  "targets": [
+    {
+      "refId": "A",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "sum(rate(signal_messages_received_total{job=\"netbird\"}[$__rate_interval]))",
+      "legendFormat": "Received"
+    },
+    {
+      "refId": "B",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "sum(rate(signal_messages_forwarded_total{job=\"netbird\"}[$__rate_interval]))",
+      "legendFormat": "Forwarded"
+    },
+    {
+      "refId": "C",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "sum(rate(signal_probe_messages_total{job=\"netbird\"}[$__rate_interval]))",
+      "legendFormat": "Probes"
+    },
+    {
+      "refId": "D",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "sum(rate(signal_message_forward_failures_total{job=\"netbird\"}[$__rate_interval]))",
+      "legendFormat": "Forward failures"
+    },
+    {
+      "refId": "E",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "sum(rate(signal_send_failures_total{job=\"netbird\"}[$__rate_interval]))",
+      "legendFormat": "Send failures"
+    },
+    {
+      "refId": "F",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "sum(rate(signal_registrations_total{job=\"netbird\"}[$__rate_interval]))",
+      "legendFormat": "Registrations"
+    },
+    {
+      "refId": "G",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "sum(rate(signal_deregistrations_total{job=\"netbird\"}[$__rate_interval]))",
+      "legendFormat": "Deregistrations"
+    },
+    {
+      "refId": "H",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "sum(rate(signal_registration_failures_total{job=\"netbird\"}[$__rate_interval]))",
+      "legendFormat": "Registration failures"
+    }
+  ],
+  "fieldConfig": {
+    "defaults": {
+      "unit": "ops",
+      "min": 0,
+      "custom": {
+        "fillOpacity": 10,
+        "showPoints": "never"
+      }
+    },
+    "overrides": []
+  },
+  "options": {
+    "legend": {
+      "showLegend": true,
+      "placement": "bottom"
+    },
+    "tooltip": {
+      "mode": "multi"
+    }
+  }
+}

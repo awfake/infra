@@ -1,0 +1,58 @@
+{
+  "type": "timeseries",
+  "title": "Ephemeral peers",
+  "description": "Ephemeral peers that wait to be deleted, and the cleanups.",
+  "datasource": {
+    "type": "victoriametrics-metrics-datasource",
+    "uid": "victoriametrics"
+  },
+  "targets": [
+    {
+      "refId": "A",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "sum(management_ephemeral_peers_pending{job=\"netbird\"})",
+      "legendFormat": "Waiting"
+    },
+    {
+      "refId": "B",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "sum(increase(management_ephemeral_peers_cleaned_counter_total{job=\"netbird\"}[$__rate_interval]))",
+      "legendFormat": "Deleted"
+    },
+    {
+      "refId": "C",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "sum(increase(management_ephemeral_cleanup_errors_counter_total{job=\"netbird\"}[$__rate_interval]))",
+      "legendFormat": "Cleanup errors"
+    }
+  ],
+  "fieldConfig": {
+    "defaults": {
+      "unit": "short",
+      "min": 0,
+      "custom": {
+        "fillOpacity": 10,
+        "showPoints": "never"
+      }
+    },
+    "overrides": []
+  },
+  "options": {
+    "legend": {
+      "showLegend": true,
+      "placement": "bottom"
+    },
+    "tooltip": {
+      "mode": "multi"
+    }
+  }
+}

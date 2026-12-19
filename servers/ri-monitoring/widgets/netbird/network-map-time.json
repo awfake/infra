@@ -1,0 +1,48 @@
+{
+  "type": "timeseries",
+  "title": "Network map time (p95)",
+  "datasource": {
+    "type": "victoriametrics-metrics-datasource",
+    "uid": "victoriametrics"
+  },
+  "targets": [
+    {
+      "refId": "A",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "histogram_quantile(0.95, sum by (le) (rate(management_account_update_account_peers_duration_ms_milliseconds_bucket{job=\"netbird\"}[$__rate_interval])))",
+      "legendFormat": "Update of all peers"
+    },
+    {
+      "refId": "B",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "histogram_quantile(0.95, sum by (le) (rate(management_account_get_peer_network_map_duration_ms_milliseconds_bucket{job=\"netbird\"}[$__rate_interval])))",
+      "legendFormat": "Map of one peer"
+    }
+  ],
+  "fieldConfig": {
+    "defaults": {
+      "unit": "ms",
+      "min": 0,
+      "custom": {
+        "fillOpacity": 10,
+        "showPoints": "never"
+      }
+    },
+    "overrides": []
+  },
+  "options": {
+    "legend": {
+      "showLegend": true,
+      "placement": "bottom"
+    },
+    "tooltip": {
+      "mode": "multi"
+    }
+  }
+}

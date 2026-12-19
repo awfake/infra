@@ -105,6 +105,11 @@ in
           }
         ];
       }
+      {
+        # The URL comes from CI, which Nix cannot read, so tofu writes the target (main.tf).
+        job_name = "netbird";
+        file_sd_configs = [ { files = [ "/var/lib/netbird-metrics/targets.json" ]; } ];
+      }
     ];
   };
 

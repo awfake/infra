@@ -1,0 +1,58 @@
+{
+  "type": "timeseries",
+  "title": "Relay peers",
+  "description": "Idle: no traffic for 30 seconds.",
+  "datasource": {
+    "type": "victoriametrics-metrics-datasource",
+    "uid": "victoriametrics"
+  },
+  "targets": [
+    {
+      "refId": "A",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "sum by (transport) (relay_peers{job=\"netbird\"})",
+      "legendFormat": "{{transport}}"
+    },
+    {
+      "refId": "B",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "sum(relay_peers_active{job=\"netbird\"})",
+      "legendFormat": "Active"
+    },
+    {
+      "refId": "C",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "sum(relay_peers_idle{job=\"netbird\"})",
+      "legendFormat": "Idle"
+    }
+  ],
+  "fieldConfig": {
+    "defaults": {
+      "unit": "short",
+      "min": 0,
+      "custom": {
+        "fillOpacity": 10,
+        "showPoints": "never"
+      }
+    },
+    "overrides": []
+  },
+  "options": {
+    "legend": {
+      "showLegend": true,
+      "placement": "bottom"
+    },
+    "tooltip": {
+      "mode": "multi"
+    }
+  }
+}

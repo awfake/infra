@@ -1,0 +1,40 @@
+{
+  "type": "stat",
+  "title": "Signal peers",
+  "description": "Peers connected to the signal server.",
+  "datasource": {
+    "type": "victoriametrics-metrics-datasource",
+    "uid": "victoriametrics"
+  },
+  "targets": [
+    {
+      "refId": "A",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "sum(signal_active_peers{job=\"netbird\"})",
+      "legendFormat": "Peers"
+    }
+  ],
+  "fieldConfig": {
+    "defaults": {
+      "unit": "short",
+      "decimals": 0,
+      "color": {
+        "mode": "fixed",
+        "fixedColor": "text"
+      }
+    },
+    "overrides": []
+  },
+  "options": {
+    "graphMode": "area",
+    "colorMode": "none",
+    "reduceOptions": {
+      "calcs": [
+        "lastNotNull"
+      ]
+    }
+  }
+}

@@ -1,0 +1,262 @@
+{
+  "uid": "netbird",
+  "title": "NetBird",
+  "tags": [],
+  "schemaVersion": 39,
+  "refresh": "30s",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "widget": "netbird/status",
+      "id": 1,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 6
+      }
+    },
+    {
+      "widget": "netbird/cpu-usage",
+      "id": 2,
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 9,
+        "h": 6
+      }
+    },
+    {
+      "widget": "netbird/memory-usage",
+      "id": 3,
+      "gridPos": {
+        "x": 15,
+        "y": 0,
+        "w": 9,
+        "h": 6
+      }
+    },
+    {
+      "type": "row",
+      "title": "Management",
+      "collapsed": false,
+      "panels": [],
+      "id": 4,
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "widget": "netbird/connected-peers",
+      "id": 5,
+      "gridPos": {
+        "x": 0,
+        "y": 7,
+        "w": 6,
+        "h": 8
+      }
+    },
+    {
+      "widget": "netbird/peer-requests",
+      "id": 6,
+      "gridPos": {
+        "x": 6,
+        "y": 7,
+        "w": 9,
+        "h": 8
+      }
+    },
+    {
+      "widget": "netbird/peer-response-time",
+      "id": 7,
+      "gridPos": {
+        "x": 15,
+        "y": 7,
+        "w": 9,
+        "h": 8
+      }
+    },
+    {
+      "widget": "netbird/api-requests",
+      "id": 8,
+      "gridPos": {
+        "x": 0,
+        "y": 15,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "widget": "netbird/api-response-time",
+      "id": 9,
+      "gridPos": {
+        "x": 12,
+        "y": 15,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "widget": "netbird/network-map-updates",
+      "id": 10,
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "widget": "netbird/network-map-time",
+      "id": 11,
+      "gridPos": {
+        "x": 12,
+        "y": 23,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "widget": "netbird/peer-status-updates",
+      "id": 12,
+      "gridPos": {
+        "x": 0,
+        "y": 31,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "widget": "netbird/store-time",
+      "id": 13,
+      "gridPos": {
+        "x": 12,
+        "y": 31,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "widget": "netbird/ephemeral-peers",
+      "id": 14,
+      "gridPos": {
+        "x": 0,
+        "y": 39,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "widget": "netbird/idp-errors",
+      "id": 15,
+      "gridPos": {
+        "x": 12,
+        "y": 39,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "type": "row",
+      "title": "Signal",
+      "collapsed": false,
+      "panels": [],
+      "id": 16,
+      "gridPos": {
+        "x": 0,
+        "y": 47,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "widget": "netbird/signal-peers",
+      "id": 17,
+      "gridPos": {
+        "x": 0,
+        "y": 48,
+        "w": 6,
+        "h": 8
+      }
+    },
+    {
+      "widget": "netbird/signal-messages",
+      "id": 18,
+      "gridPos": {
+        "x": 6,
+        "y": 48,
+        "w": 9,
+        "h": 8
+      }
+    },
+    {
+      "widget": "netbird/signal-latency",
+      "id": 19,
+      "gridPos": {
+        "x": 15,
+        "y": 48,
+        "w": 9,
+        "h": 8
+      }
+    },
+    {
+      "type": "row",
+      "title": "Relay",
+      "collapsed": false,
+      "panels": [],
+      "id": 20,
+      "gridPos": {
+        "x": 0,
+        "y": 56,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "widget": "netbird/relay-peers",
+      "id": 21,
+      "gridPos": {
+        "x": 0,
+        "y": 57,
+        "w": 6,
+        "h": 8
+      }
+    },
+    {
+      "widget": "netbird/relay-traffic",
+      "id": 22,
+      "gridPos": {
+        "x": 6,
+        "y": 57,
+        "w": 6,
+        "h": 8
+      }
+    },
+    {
+      "widget": "netbird/relay-latency",
+      "id": 23,
+      "gridPos": {
+        "x": 12,
+        "y": 57,
+        "w": 6,
+        "h": 8
+      }
+    },
+    {
+      "widget": "netbird/relay-reconnections",
+      "id": 24,
+      "gridPos": {
+        "x": 18,
+        "y": 57,
+        "w": 6,
+        "h": 8
+      }
+    }
+  ]
+}

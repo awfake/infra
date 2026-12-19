@@ -87,3 +87,39 @@ resource "grafana_library_panel" "widget" {
   folder_uid = grafana_folder.widget_folder[each.value.folder].uid
   model_json = each.value.json
 }
+
+# NetBird's management server, read by the "netbird" job of configuration.nix. NB_MANAGEMENT_URL is
+# from CI; unset means NetBird's cloud, which has no metrics for us.
+data "external" "netbird_url" {
+  program = ["sh", "-c", "jq -n '{url: (env.NB_MANAGEMENT_URL // \"\")}'"]
+}
+
+locals {
+  netbird_targets = [
+    for p in regexall("^(https?)://([^/]+)(.*?)/?$", data.external.netbird_url.result.url) : {
+      targets = [p[1]]
+      labels  = { __scheme__ = p[0], __metrics_path__ = "${p[2]}/metrics" }
+    }
+  ]
+}
+
+resource "terraform_data" "netbird_targets" {
+  triggers_replace = [jsonencode(local.netbird_targets), module.vm.connection.id]
+
+  provisioner "local-exec" {
+    environment = {
+      HOST     = nonsensitive(module.vm.connection.host)
+      HOST_KEY = nonsensitive(module.vm.connection.host_key)
+      TARGETS  = jsonencode(local.netbird_targets)
+    }
+    # VictoriaMetrics reads the file again each minute.
+    command = <<-EOT
+      known_hosts=$(mktemp) && trap 'rm -f "$known_hosts"' EXIT
+      echo "$HOST $HOST_KEY" >"$known_hosts"
+      printf '%s' "$TARGETS" | ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$known_hosts" -o LogLevel=ERROR "root@$HOST" '
+        set -e
+        mkdir -p /var/lib/netbird-metrics
+        cat >/var/lib/netbird-metrics/targets.json'
+    EOT
+  }
+}

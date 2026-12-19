@@ -1,0 +1,48 @@
+{
+  "type": "timeseries",
+  "title": "Relay peer setup time (p95)",
+  "datasource": {
+    "type": "victoriametrics-metrics-datasource",
+    "uid": "victoriametrics"
+  },
+  "targets": [
+    {
+      "refId": "A",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "histogram_quantile(0.95, sum by (le) (rate(relay_peer_authentication_time_milliseconds_bucket{job=\"netbird\"}[$__rate_interval])))",
+      "legendFormat": "Authentication"
+    },
+    {
+      "refId": "B",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "histogram_quantile(0.95, sum by (le) (rate(relay_peer_store_time_milliseconds_bucket{job=\"netbird\"}[$__rate_interval])))",
+      "legendFormat": "Store"
+    }
+  ],
+  "fieldConfig": {
+    "defaults": {
+      "unit": "ms",
+      "min": 0,
+      "custom": {
+        "fillOpacity": 10,
+        "showPoints": "never"
+      }
+    },
+    "overrides": []
+  },
+  "options": {
+    "legend": {
+      "showLegend": true,
+      "placement": "bottom"
+    },
+    "tooltip": {
+      "mode": "multi"
+    }
+  }
+}

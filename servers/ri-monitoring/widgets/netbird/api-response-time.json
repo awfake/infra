@@ -1,0 +1,39 @@
+{
+  "type": "timeseries",
+  "title": "API response time (p95)",
+  "datasource": {
+    "type": "victoriametrics-metrics-datasource",
+    "uid": "victoriametrics"
+  },
+  "targets": [
+    {
+      "refId": "A",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "histogram_quantile(0.95, sum by (le, method, endpoint) (rate(management_http_request_duration_ms_milliseconds_bucket{job=\"netbird\"}[$__rate_interval])))",
+      "legendFormat": "{{method}} {{endpoint}}"
+    }
+  ],
+  "fieldConfig": {
+    "defaults": {
+      "unit": "ms",
+      "min": 0,
+      "custom": {
+        "fillOpacity": 10,
+        "showPoints": "never"
+      }
+    },
+    "overrides": []
+  },
+  "options": {
+    "legend": {
+      "showLegend": true,
+      "placement": "bottom"
+    },
+    "tooltip": {
+      "mode": "multi"
+    }
+  }
+}

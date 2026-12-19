@@ -1,0 +1,40 @@
+{
+  "type": "stat",
+  "title": "Connected peers",
+  "description": "Peers with an open connection to the management server.",
+  "datasource": {
+    "type": "victoriametrics-metrics-datasource",
+    "uid": "victoriametrics"
+  },
+  "targets": [
+    {
+      "refId": "A",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "sum(management_grpc_connected_streams_ratio{job=\"netbird\"})",
+      "legendFormat": "Peers"
+    }
+  ],
+  "fieldConfig": {
+    "defaults": {
+      "unit": "short",
+      "decimals": 0,
+      "color": {
+        "mode": "fixed",
+        "fixedColor": "text"
+      }
+    },
+    "overrides": []
+  },
+  "options": {
+    "graphMode": "area",
+    "colorMode": "none",
+    "reduceOptions": {
+      "calcs": [
+        "lastNotNull"
+      ]
+    }
+  }
+}
