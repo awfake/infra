@@ -44,6 +44,7 @@ in
   imports = [
     ../../templates/nixos-onprem/configuration.nix
     ../../templates/nixos/reverse-proxy.nix
+    ./signoz.nix
   ];
 
   services.victoriametrics = {

@@ -2,15 +2,16 @@ module "vm" {
   source   = "../../modules/onprem-vm"
   name     = "ri-monitoring"
   template = "nixos-onprem"
-  cores    = 1
-  memory   = 2048
-  disk     = 20
+  # Most of it for SigNoz (signoz.nix): ClickHouse wants several cores and gigabytes.
+  cores    = 4
+  memory   = 8192
+  disk     = 60
 }
 
 module "dns" {
   source  = "../../modules/netbird-dns"
   host    = module.vm.connection.netbird_ip
-  domains = ["grafana.awfake.internal", "metrics.awfake.internal"]
+  domains = ["grafana.awfake.internal", "metrics.awfake.internal", "signoz.awfake.internal", "signoz-ingest.awfake.internal"]
 }
 
 terraform {

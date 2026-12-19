@@ -1,0 +1,20 @@
+
+# SigNoz's HTTP log receiver takes only these fields, and refuses the whole batch when one of them has
+# a type it does not expect. All other fields go into the attributes, where any type is fine, so that
+# the apps' own JSON fields cannot clash with them.
+attributes = .
+message = del(attributes.message)
+level = del(attributes.level)
+host = del(attributes.host)
+time = timestamp(del(attributes.timestamp)) ?? now()
+. = {
+  "timestamp": to_unix_timestamp(time, unit: "nanoseconds") ?? 0,
+  "body": string(message) ?? encode_json(message),
+  "severity_text": string(level) ?? "",
+  "resources": {
+    "host.name": string(host) ?? "",
+    # What SigNoz groups the logs by.
+    "service.name": string(attributes.CONTAINER_NAME) ?? string(attributes._SYSTEMD_UNIT) ?? string(attributes.SYSLOG_IDENTIFIER) ?? "unknown"
+  },
+  "attributes": attributes
+}
