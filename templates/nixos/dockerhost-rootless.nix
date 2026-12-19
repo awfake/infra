@@ -29,6 +29,7 @@ in
     extraPackages = [ pkgs.passt ];
     setSocketVariable = true;
     daemon.settings = {
+      log-format = "json";
       log-driver = "journald";
       log-opts = {
         tag = "{{.Name}}";
