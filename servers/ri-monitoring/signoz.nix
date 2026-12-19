@@ -30,6 +30,9 @@ let
     listen_host = "127.0.0.1";
     http_port = 8123;
     tcp_port = 9000;
+    # SigNoz's tables are replicated ones, which do not start without it, even with one replica.
+    interserver_http_port = 9009;
+    interserver_http_host = "127.0.0.1";
     path = "/var/lib/clickhouse/";
     tmp_path = "/var/lib/clickhouse/tmp/";
     user_files_path = "/var/lib/clickhouse/user_files/";
