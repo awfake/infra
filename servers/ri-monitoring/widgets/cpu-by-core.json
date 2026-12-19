@@ -1,0 +1,50 @@
+{
+  "type": "timeseries",
+  "title": "CPU usage by core",
+  "datasource": {
+    "type": "victoriametrics-metrics-datasource",
+    "uid": "victoriametrics"
+  },
+  "targets": [
+    {
+      "refId": "A",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "1 - avg(rate(node_cpu_seconds_total{vm=\"$vm\", mode=\"idle\"}[$__rate_interval]))",
+      "legendFormat": "All cores"
+    },
+    {
+      "refId": "B",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "1 - rate(node_cpu_seconds_total{vm=\"$vm\", mode=\"idle\"}[$__rate_interval]) and on (vm) count by (vm) (node_cpu_seconds_total{vm=\"$vm\", mode=\"idle\"}) > 1",
+      "legendFormat": "Core {{cpu}}"
+    }
+  ],
+  "fieldConfig": {
+    "defaults": {
+      "unit": "percentunit",
+      "min": 0,
+      "max": 1,
+      "custom": {
+        "fillOpacity": 10,
+        "showPoints": "never"
+      }
+    },
+    "overrides": []
+  },
+  "options": {
+    "legend": {
+      "showLegend": true,
+      "placement": "bottom"
+    },
+    "tooltip": {
+      "mode": "multi",
+      "sort": "desc"
+    }
+  }
+}

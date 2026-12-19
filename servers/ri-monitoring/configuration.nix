@@ -123,9 +123,14 @@ in
     ];
     settings = {
       server.domain = "grafana.awfake.internal";
-      # No accounts: NetBird decides who gets here, and dashboards are provisioned from dashboards/.
-      "auth.anonymous".enabled = true;
-      security.disable_initial_admin_creation = true;
+      # No accounts: NetBird decides who gets here. Editors, so that people can make dashboards of
+      # their own, from the widgets (main.tf) too. Provisioned dashboards stay read-only.
+      "auth.anonymous" = {
+        enabled = true;
+        org_role = "Editor";
+      };
+      # Only for tofu (main.tf), which also makes the password.
+      security.admin_password = "$__file{/run/credentials/grafana.service/admin-password}";
       # Required, but it only encrypts data source passwords, and there are none.
       security.secret_key = "unused";
       dashboards.default_home_dashboard_path = "${./dashboards/status.json}";
@@ -149,6 +154,12 @@ in
       ];
       dashboards.settings.providers = [ { options.path = dashboards; } ];
     };
+  };
+
+  # Tofu puts the password there after the switch, and then starts Grafana.
+  systemd.services.grafana = {
+    unitConfig.ConditionPathExists = "/var/lib/grafana-admin/password";
+    serviceConfig.LoadCredential = "admin-password:/var/lib/grafana-admin/password";
   };
 
   reverseProxy.domains."grafana.awfake.internal" = 3000;
