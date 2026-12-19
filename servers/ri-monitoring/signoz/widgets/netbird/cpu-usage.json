@@ -1,0 +1,57 @@
+{
+  "kind": "Panel",
+  "spec": {
+    "display": {
+      "name": "CPU usage",
+      "description": "In cores."
+    },
+    "plugin": {
+      "time_series_panel": {
+        "kind": "signoz/TimeSeriesPanel",
+        "spec": {
+          "formatting": {
+            "unit": "1"
+          },
+          "legend": {
+            "position": "bottom"
+          },
+          "axes": {
+            "soft_min": 0
+          },
+          "chart_appearance": {
+            "line_interpolation": "linear"
+          }
+        }
+      }
+    },
+    "queries": [
+      {
+        "kind": "time_series",
+        "spec": {
+          "plugin": {
+            "builder_query": {
+              "kind": "signoz/BuilderQuery",
+              "spec": {
+                "metrics": {
+                  "name": "A",
+                  "signal": "metrics",
+                  "aggregations": [
+                    {
+                      "metric_name": "process_cpu_seconds_total",
+                      "time_aggregation": "rate",
+                      "space_aggregation": "sum"
+                    }
+                  ],
+                  "filter": {
+                    "expression": "service.name = 'netbird'"
+                  },
+                  "legend": "CPU"
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}

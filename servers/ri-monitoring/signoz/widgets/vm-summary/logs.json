@@ -1,0 +1,44 @@
+{
+  "kind": "Panel",
+  "spec": {
+    "display": {
+      "name": "Logs",
+      "description": "Click a log line for all of its fields."
+    },
+    "plugin": {
+      "list_panel": {
+        "kind": "signoz/ListPanel",
+        "spec": {}
+      }
+    },
+    "queries": [
+      {
+        "kind": "raw",
+        "spec": {
+          "plugin": {
+            "builder_query": {
+              "kind": "signoz/BuilderQuery",
+              "spec": {
+                "logs": {
+                  "name": "A",
+                  "signal": "logs",
+                  "filter": {
+                    "expression": "host.name = $vm"
+                  },
+                  "order": [
+                    {
+                      "key": {
+                        "name": "timestamp"
+                      },
+                      "direction": "desc"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}

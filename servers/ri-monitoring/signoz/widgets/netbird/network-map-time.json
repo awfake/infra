@@ -1,0 +1,87 @@
+{
+  "kind": "Panel",
+  "spec": {
+    "display": {
+      "name": "Network map time (p95)"
+    },
+    "plugin": {
+      "time_series_panel": {
+        "kind": "signoz/TimeSeriesPanel",
+        "spec": {
+          "formatting": {
+            "unit": "ms"
+          },
+          "legend": {
+            "position": "bottom"
+          },
+          "axes": {
+            "soft_min": 0
+          },
+          "chart_appearance": {
+            "line_interpolation": "linear"
+          }
+        }
+      }
+    },
+    "queries": [
+      {
+        "kind": "time_series",
+        "spec": {
+          "plugin": {
+            "composite_query": {
+              "kind": "signoz/CompositeQuery",
+              "spec": {
+                "queries": [
+                  {
+                    "builder_query": {
+                      "type": "builder_query",
+                      "spec": {
+                        "metrics": {
+                          "name": "A",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metric_name": "management_account_get_peer_network_map_duration_ms_milliseconds.bucket",
+                              "time_aggregation": "rate",
+                              "space_aggregation": "p95"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "service.name = 'netbird'"
+                          },
+                          "legend": "Map of one peer"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "builder_query": {
+                      "type": "builder_query",
+                      "spec": {
+                        "metrics": {
+                          "name": "B",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metric_name": "management_account_update_account_peers_duration_ms_milliseconds.bucket",
+                              "time_aggregation": "rate",
+                              "space_aggregation": "p95"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "service.name = 'netbird'"
+                          },
+                          "legend": "Update of all peers"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}

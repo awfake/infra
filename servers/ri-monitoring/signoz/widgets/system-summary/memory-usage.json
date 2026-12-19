@@ -1,0 +1,101 @@
+{
+  "kind": "Panel",
+  "spec": {
+    "display": {
+      "name": "Memory usage"
+    },
+    "plugin": {
+      "time_series_panel": {
+        "kind": "signoz/TimeSeriesPanel",
+        "spec": {
+          "formatting": {
+            "unit": "percentunit"
+          },
+          "legend": {
+            "position": "bottom"
+          },
+          "axes": {
+            "soft_min": 0
+          },
+          "chart_appearance": {
+            "line_interpolation": "linear"
+          }
+        }
+      }
+    },
+    "queries": [
+      {
+        "kind": "time_series",
+        "spec": {
+          "plugin": {
+            "composite_query": {
+              "kind": "signoz/CompositeQuery",
+              "spec": {
+                "queries": [
+                  {
+                    "builder_query": {
+                      "type": "builder_query",
+                      "spec": {
+                        "metrics": {
+                          "name": "A",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metric_name": "node_memory_MemAvailable_bytes",
+                              "time_aggregation": "avg",
+                              "space_aggregation": "sum"
+                            }
+                          ],
+                          "group_by": [
+                            {
+                              "name": "vm"
+                            }
+                          ],
+                          "disabled": true
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "builder_query": {
+                      "type": "builder_query",
+                      "spec": {
+                        "metrics": {
+                          "name": "B",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metric_name": "node_memory_MemTotal_bytes",
+                              "time_aggregation": "avg",
+                              "space_aggregation": "sum"
+                            }
+                          ],
+                          "group_by": [
+                            {
+                              "name": "vm"
+                            }
+                          ],
+                          "disabled": true
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "builder_formula": {
+                      "type": "builder_formula",
+                      "spec": {
+                        "name": "F1",
+                        "expression": "1 - A / B",
+                        "legend": "{{vm}}"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}

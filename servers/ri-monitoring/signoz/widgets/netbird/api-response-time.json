@@ -1,0 +1,64 @@
+{
+  "kind": "Panel",
+  "spec": {
+    "display": {
+      "name": "API response time (p95)"
+    },
+    "plugin": {
+      "time_series_panel": {
+        "kind": "signoz/TimeSeriesPanel",
+        "spec": {
+          "formatting": {
+            "unit": "ms"
+          },
+          "legend": {
+            "position": "bottom"
+          },
+          "axes": {
+            "soft_min": 0
+          },
+          "chart_appearance": {
+            "line_interpolation": "linear"
+          }
+        }
+      }
+    },
+    "queries": [
+      {
+        "kind": "time_series",
+        "spec": {
+          "plugin": {
+            "builder_query": {
+              "kind": "signoz/BuilderQuery",
+              "spec": {
+                "metrics": {
+                  "name": "A",
+                  "signal": "metrics",
+                  "aggregations": [
+                    {
+                      "metric_name": "management_http_request_duration_ms_milliseconds.bucket",
+                      "time_aggregation": "rate",
+                      "space_aggregation": "p95"
+                    }
+                  ],
+                  "filter": {
+                    "expression": "service.name = 'netbird'"
+                  },
+                  "group_by": [
+                    {
+                      "name": "method"
+                    },
+                    {
+                      "name": "endpoint"
+                    }
+                  ],
+                  "legend": "{{method}} {{endpoint}}"
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}

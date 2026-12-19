@@ -1,0 +1,87 @@
+{
+  "kind": "Panel",
+  "spec": {
+    "display": {
+      "name": "Identity provider errors"
+    },
+    "plugin": {
+      "time_series_panel": {
+        "kind": "signoz/TimeSeriesPanel",
+        "spec": {
+          "formatting": {
+            "unit": "{req}/s"
+          },
+          "legend": {
+            "position": "bottom"
+          },
+          "axes": {
+            "soft_min": 0
+          },
+          "chart_appearance": {
+            "line_interpolation": "linear"
+          }
+        }
+      }
+    },
+    "queries": [
+      {
+        "kind": "time_series",
+        "spec": {
+          "plugin": {
+            "composite_query": {
+              "kind": "signoz/CompositeQuery",
+              "spec": {
+                "queries": [
+                  {
+                    "builder_query": {
+                      "type": "builder_query",
+                      "spec": {
+                        "metrics": {
+                          "name": "A",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metric_name": "management_idp_request_error_counter_total",
+                              "time_aggregation": "rate",
+                              "space_aggregation": "sum"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "service.name = 'netbird'"
+                          },
+                          "legend": "Request errors"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "builder_query": {
+                      "type": "builder_query",
+                      "spec": {
+                        "metrics": {
+                          "name": "B",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metric_name": "management_idp_request_status_error_counter_total",
+                              "time_aggregation": "rate",
+                              "space_aggregation": "sum"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "service.name = 'netbird'"
+                          },
+                          "legend": "Error responses"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}

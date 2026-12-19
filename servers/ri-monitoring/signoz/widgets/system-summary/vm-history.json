@@ -1,0 +1,63 @@
+{
+  "kind": "Panel",
+  "spec": {
+    "display": {
+      "name": "VM history",
+      "description": "1: up, 0: down. The lowest value of each step, so a short outage still shows."
+    },
+    "plugin": {
+      "time_series_panel": {
+        "kind": "signoz/TimeSeriesPanel",
+        "spec": {
+          "formatting": {
+            "unit": "1"
+          },
+          "legend": {
+            "position": "bottom"
+          },
+          "axes": {
+            "soft_min": 0,
+            "soft_max": 1
+          },
+          "chart_appearance": {
+            "line_interpolation": "step_after"
+          }
+        }
+      }
+    },
+    "queries": [
+      {
+        "kind": "time_series",
+        "spec": {
+          "plugin": {
+            "builder_query": {
+              "kind": "signoz/BuilderQuery",
+              "spec": {
+                "metrics": {
+                  "name": "A",
+                  "signal": "metrics",
+                  "aggregations": [
+                    {
+                      "metric_name": "up",
+                      "time_aggregation": "min",
+                      "space_aggregation": "min"
+                    }
+                  ],
+                  "filter": {
+                    "expression": "service.name = 'node'"
+                  },
+                  "group_by": [
+                    {
+                      "name": "vm"
+                    }
+                  ],
+                  "legend": "{{vm}}"
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}

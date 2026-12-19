@@ -1,0 +1,56 @@
+{
+  "kind": "Panel",
+  "spec": {
+    "display": {
+      "name": "Memory usage"
+    },
+    "plugin": {
+      "time_series_panel": {
+        "kind": "signoz/TimeSeriesPanel",
+        "spec": {
+          "formatting": {
+            "unit": "By"
+          },
+          "legend": {
+            "position": "bottom"
+          },
+          "axes": {
+            "soft_min": 0
+          },
+          "chart_appearance": {
+            "line_interpolation": "linear"
+          }
+        }
+      }
+    },
+    "queries": [
+      {
+        "kind": "time_series",
+        "spec": {
+          "plugin": {
+            "builder_query": {
+              "kind": "signoz/BuilderQuery",
+              "spec": {
+                "metrics": {
+                  "name": "A",
+                  "signal": "metrics",
+                  "aggregations": [
+                    {
+                      "metric_name": "process_resident_memory_bytes",
+                      "time_aggregation": "avg",
+                      "space_aggregation": "sum"
+                    }
+                  ],
+                  "filter": {
+                    "expression": "service.name = 'netbird'"
+                  },
+                  "legend": "Memory"
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}

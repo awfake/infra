@@ -1,0 +1,110 @@
+{
+  "kind": "Panel",
+  "spec": {
+    "display": {
+      "name": "Ephemeral peers",
+      "description": "Ephemeral peers that wait to be deleted, and the cleanups."
+    },
+    "plugin": {
+      "time_series_panel": {
+        "kind": "signoz/TimeSeriesPanel",
+        "spec": {
+          "formatting": {
+            "unit": "1"
+          },
+          "legend": {
+            "position": "bottom"
+          },
+          "axes": {
+            "soft_min": 0
+          },
+          "chart_appearance": {
+            "line_interpolation": "linear"
+          }
+        }
+      }
+    },
+    "queries": [
+      {
+        "kind": "time_series",
+        "spec": {
+          "plugin": {
+            "composite_query": {
+              "kind": "signoz/CompositeQuery",
+              "spec": {
+                "queries": [
+                  {
+                    "builder_query": {
+                      "type": "builder_query",
+                      "spec": {
+                        "metrics": {
+                          "name": "A",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metric_name": "management_ephemeral_cleanup_errors_counter_total",
+                              "time_aggregation": "increase",
+                              "space_aggregation": "sum"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "service.name = 'netbird'"
+                          },
+                          "legend": "Cleanup errors"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "builder_query": {
+                      "type": "builder_query",
+                      "spec": {
+                        "metrics": {
+                          "name": "B",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metric_name": "management_ephemeral_peers_cleaned_counter_total",
+                              "time_aggregation": "increase",
+                              "space_aggregation": "sum"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "service.name = 'netbird'"
+                          },
+                          "legend": "Deleted"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "builder_query": {
+                      "type": "builder_query",
+                      "spec": {
+                        "metrics": {
+                          "name": "C",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metric_name": "management_ephemeral_peers_pending",
+                              "time_aggregation": "avg",
+                              "space_aggregation": "sum"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "service.name = 'netbird'"
+                          },
+                          "legend": "Waiting"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}

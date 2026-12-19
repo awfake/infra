@@ -1,0 +1,80 @@
+{
+  "kind": "Panel",
+  "spec": {
+    "display": {
+      "name": "CPU usage"
+    },
+    "plugin": {
+      "time_series_panel": {
+        "kind": "signoz/TimeSeriesPanel",
+        "spec": {
+          "formatting": {
+            "unit": "percentunit"
+          },
+          "legend": {
+            "position": "bottom"
+          },
+          "axes": {
+            "soft_min": 0
+          },
+          "chart_appearance": {
+            "line_interpolation": "linear"
+          }
+        }
+      }
+    },
+    "queries": [
+      {
+        "kind": "time_series",
+        "spec": {
+          "plugin": {
+            "composite_query": {
+              "kind": "signoz/CompositeQuery",
+              "spec": {
+                "queries": [
+                  {
+                    "builder_query": {
+                      "type": "builder_query",
+                      "spec": {
+                        "metrics": {
+                          "name": "A",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metric_name": "node_cpu_seconds_total",
+                              "time_aggregation": "rate",
+                              "space_aggregation": "avg"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "mode = 'idle'"
+                          },
+                          "group_by": [
+                            {
+                              "name": "vm"
+                            }
+                          ],
+                          "disabled": true
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "builder_formula": {
+                      "type": "builder_formula",
+                      "spec": {
+                        "name": "F1",
+                        "expression": "1 - A",
+                        "legend": "{{vm}}"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}

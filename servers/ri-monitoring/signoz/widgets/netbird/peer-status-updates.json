@@ -1,0 +1,65 @@
+{
+  "kind": "Panel",
+  "spec": {
+    "display": {
+      "name": "Peer status updates",
+      "description": "Peers that go online or offline, by result."
+    },
+    "plugin": {
+      "time_series_panel": {
+        "kind": "signoz/TimeSeriesPanel",
+        "spec": {
+          "formatting": {
+            "unit": "{ops}/s"
+          },
+          "legend": {
+            "position": "bottom"
+          },
+          "axes": {
+            "soft_min": 0
+          },
+          "chart_appearance": {
+            "line_interpolation": "linear"
+          }
+        }
+      }
+    },
+    "queries": [
+      {
+        "kind": "time_series",
+        "spec": {
+          "plugin": {
+            "builder_query": {
+              "kind": "signoz/BuilderQuery",
+              "spec": {
+                "metrics": {
+                  "name": "A",
+                  "signal": "metrics",
+                  "aggregations": [
+                    {
+                      "metric_name": "management_account_peer_status_update_counter_total",
+                      "time_aggregation": "rate",
+                      "space_aggregation": "sum"
+                    }
+                  ],
+                  "filter": {
+                    "expression": "service.name = 'netbird'"
+                  },
+                  "group_by": [
+                    {
+                      "name": "operation"
+                    },
+                    {
+                      "name": "outcome"
+                    }
+                  ],
+                  "legend": "{{operation}} {{outcome}}"
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}

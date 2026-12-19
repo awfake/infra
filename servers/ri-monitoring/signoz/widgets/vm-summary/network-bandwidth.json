@@ -1,0 +1,107 @@
+{
+  "kind": "Panel",
+  "spec": {
+    "display": {
+      "name": "Network bandwidth"
+    },
+    "plugin": {
+      "time_series_panel": {
+        "kind": "signoz/TimeSeriesPanel",
+        "spec": {
+          "formatting": {
+            "unit": "bit/s"
+          },
+          "legend": {
+            "position": "bottom"
+          },
+          "axes": {
+            "soft_min": 0
+          },
+          "chart_appearance": {
+            "line_interpolation": "linear"
+          }
+        }
+      }
+    },
+    "queries": [
+      {
+        "kind": "time_series",
+        "spec": {
+          "plugin": {
+            "composite_query": {
+              "kind": "signoz/CompositeQuery",
+              "spec": {
+                "queries": [
+                  {
+                    "builder_query": {
+                      "type": "builder_query",
+                      "spec": {
+                        "metrics": {
+                          "name": "A",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metric_name": "node_network_receive_bytes_total",
+                              "time_aggregation": "rate",
+                              "space_aggregation": "sum"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "vm = $vm AND device LIKE 'e%'"
+                          },
+                          "disabled": true
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "builder_query": {
+                      "type": "builder_query",
+                      "spec": {
+                        "metrics": {
+                          "name": "B",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metric_name": "node_network_transmit_bytes_total",
+                              "time_aggregation": "rate",
+                              "space_aggregation": "sum"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "vm = $vm AND device LIKE 'e%'"
+                          },
+                          "disabled": true
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "builder_formula": {
+                      "type": "builder_formula",
+                      "spec": {
+                        "name": "F1",
+                        "expression": "A * 8",
+                        "legend": "In"
+                      }
+                    }
+                  },
+                  {
+                    "builder_formula": {
+                      "type": "builder_formula",
+                      "spec": {
+                        "name": "F2",
+                        "expression": "B * 8",
+                        "legend": "Out"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}

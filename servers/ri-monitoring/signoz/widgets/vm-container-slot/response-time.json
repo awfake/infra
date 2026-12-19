@@ -1,0 +1,88 @@
+{
+  "kind": "Panel",
+  "spec": {
+    "display": {
+      "name": "Response time",
+      "description": "Half of the requests are faster than the median, 95% are faster than p95."
+    },
+    "plugin": {
+      "time_series_panel": {
+        "kind": "signoz/TimeSeriesPanel",
+        "spec": {
+          "formatting": {
+            "unit": "s"
+          },
+          "legend": {
+            "position": "bottom"
+          },
+          "axes": {
+            "soft_min": 0
+          },
+          "chart_appearance": {
+            "line_interpolation": "linear"
+          }
+        }
+      }
+    },
+    "queries": [
+      {
+        "kind": "time_series",
+        "spec": {
+          "plugin": {
+            "composite_query": {
+              "kind": "signoz/CompositeQuery",
+              "spec": {
+                "queries": [
+                  {
+                    "builder_query": {
+                      "type": "builder_query",
+                      "spec": {
+                        "metrics": {
+                          "name": "A",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metric_name": "caddy_http_request_duration_seconds.bucket",
+                              "time_aggregation": "rate",
+                              "space_aggregation": "p50"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "vm = $vm AND handler = 'subroute' AND host = $domain"
+                          },
+                          "legend": "Median"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "builder_query": {
+                      "type": "builder_query",
+                      "spec": {
+                        "metrics": {
+                          "name": "B",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metric_name": "caddy_http_request_duration_seconds.bucket",
+                              "time_aggregation": "rate",
+                              "space_aggregation": "p95"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "vm = $vm AND handler = 'subroute' AND host = $domain"
+                          },
+                          "legend": "p95"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}

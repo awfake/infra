@@ -1,0 +1,49 @@
+{
+  "kind": "Panel",
+  "spec": {
+    "display": {
+      "name": "Connected peers",
+      "description": "Peers with an open connection to the management server."
+    },
+    "plugin": {
+      "number_panel": {
+        "kind": "signoz/NumberPanel",
+        "spec": {
+          "formatting": {
+            "unit": "1",
+            "decimal_precision": "0"
+          }
+        }
+      }
+    },
+    "queries": [
+      {
+        "kind": "scalar",
+        "spec": {
+          "plugin": {
+            "builder_query": {
+              "kind": "signoz/BuilderQuery",
+              "spec": {
+                "metrics": {
+                  "name": "A",
+                  "signal": "metrics",
+                  "aggregations": [
+                    {
+                      "metric_name": "management_grpc_connected_streams_ratio",
+                      "time_aggregation": "latest",
+                      "space_aggregation": "sum",
+                      "reduce_to": "last"
+                    }
+                  ],
+                  "filter": {
+                    "expression": "service.name = 'netbird'"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}

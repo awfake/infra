@@ -1,0 +1,220 @@
+{
+  "kind": "Panel",
+  "spec": {
+    "display": {
+      "name": "Signal messages",
+      "description": "Messages that peers send to each other to connect."
+    },
+    "plugin": {
+      "time_series_panel": {
+        "kind": "signoz/TimeSeriesPanel",
+        "spec": {
+          "formatting": {
+            "unit": "{ops}/s"
+          },
+          "legend": {
+            "position": "bottom"
+          },
+          "axes": {
+            "soft_min": 0
+          },
+          "chart_appearance": {
+            "line_interpolation": "linear"
+          }
+        }
+      }
+    },
+    "queries": [
+      {
+        "kind": "time_series",
+        "spec": {
+          "plugin": {
+            "composite_query": {
+              "kind": "signoz/CompositeQuery",
+              "spec": {
+                "queries": [
+                  {
+                    "builder_query": {
+                      "type": "builder_query",
+                      "spec": {
+                        "metrics": {
+                          "name": "A",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metric_name": "signal_deregistrations_total",
+                              "time_aggregation": "rate",
+                              "space_aggregation": "sum"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "service.name = 'netbird'"
+                          },
+                          "legend": "Deregistrations"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "builder_query": {
+                      "type": "builder_query",
+                      "spec": {
+                        "metrics": {
+                          "name": "B",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metric_name": "signal_message_forward_failures_total",
+                              "time_aggregation": "rate",
+                              "space_aggregation": "sum"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "service.name = 'netbird'"
+                          },
+                          "legend": "Forward failures"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "builder_query": {
+                      "type": "builder_query",
+                      "spec": {
+                        "metrics": {
+                          "name": "C",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metric_name": "signal_messages_forwarded_total",
+                              "time_aggregation": "rate",
+                              "space_aggregation": "sum"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "service.name = 'netbird'"
+                          },
+                          "legend": "Forwarded"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "builder_query": {
+                      "type": "builder_query",
+                      "spec": {
+                        "metrics": {
+                          "name": "D",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metric_name": "signal_messages_received_total",
+                              "time_aggregation": "rate",
+                              "space_aggregation": "sum"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "service.name = 'netbird'"
+                          },
+                          "legend": "Received"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "builder_query": {
+                      "type": "builder_query",
+                      "spec": {
+                        "metrics": {
+                          "name": "E",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metric_name": "signal_probe_messages_total",
+                              "time_aggregation": "rate",
+                              "space_aggregation": "sum"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "service.name = 'netbird'"
+                          },
+                          "legend": "Probes"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "builder_query": {
+                      "type": "builder_query",
+                      "spec": {
+                        "metrics": {
+                          "name": "F",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metric_name": "signal_registration_failures_total",
+                              "time_aggregation": "rate",
+                              "space_aggregation": "sum"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "service.name = 'netbird'"
+                          },
+                          "legend": "Registration failures"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "builder_query": {
+                      "type": "builder_query",
+                      "spec": {
+                        "metrics": {
+                          "name": "G",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metric_name": "signal_registrations_total",
+                              "time_aggregation": "rate",
+                              "space_aggregation": "sum"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "service.name = 'netbird'"
+                          },
+                          "legend": "Registrations"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "builder_query": {
+                      "type": "builder_query",
+                      "spec": {
+                        "metrics": {
+                          "name": "H",
+                          "signal": "metrics",
+                          "aggregations": [
+                            {
+                              "metric_name": "signal_send_failures_total",
+                              "time_aggregation": "rate",
+                              "space_aggregation": "sum"
+                            }
+                          ],
+                          "filter": {
+                            "expression": "service.name = 'netbird'"
+                          },
+                          "legend": "Send failures"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}

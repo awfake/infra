@@ -166,7 +166,8 @@ let
       prometheus.config = {
         global.scrape_interval = "30s";
         scrape_configs = [
-          (vmJob "vm" 9100 "/metrics" vms)
+          # Not "vm": SigNoz's filters find nothing for a value that is also a label's name.
+          (vmJob "node" 9100 "/metrics" vms)
           (vmJob "process" 9256 "/metrics" vms)
           (vmJob "caddy" 2020 "/metrics" (vmsWith "caddy"))
           (vmJob "container" 2020 "/containers" (vmsWith "cadvisor"))
@@ -377,6 +378,14 @@ in
         SIGNOZ_PPROF_ENABLED = "false";
         # Sends usage, with the users' emails, to SigNoz.
         SIGNOZ_STATSREPORTER_ENABLED = "false";
+        # No accounts, as in Grafana: NetBird decides who gets here, and every request is the root
+        # user's. That also lets tofu in (signoz.tf). Its password is never asked for.
+        SIGNOZ_USER_ROOT_ENABLED = "true";
+        SIGNOZ_USER_ROOT_EMAIL = "admin@signoz.awfake.internal";
+        SIGNOZ_USER_ROOT_PASSWORD = "Unused-impersonation-1";
+        SIGNOZ_IDENTN_IMPERSONATION_ENABLED = "true";
+        SIGNOZ_IDENTN_TOKENIZER_ENABLED = "false";
+        SIGNOZ_IDENTN_APIKEY_ENABLED = "false";
       };
       volumes = [ "/var/lib/signoz/signoz:/var/lib/signoz" ];
       extraOptions = [ "--network=host" ];

@@ -1,0 +1,71 @@
+{
+  "kind": "Panel",
+  "spec": {
+    "display": {
+      "name": "Open files",
+      "description": "The 5 processes nearest to their limit of open files."
+    },
+    "plugin": {
+      "time_series_panel": {
+        "kind": "signoz/TimeSeriesPanel",
+        "spec": {
+          "formatting": {
+            "unit": "percentunit"
+          },
+          "legend": {
+            "position": "bottom"
+          },
+          "axes": {
+            "soft_min": 0
+          },
+          "chart_appearance": {
+            "line_interpolation": "linear"
+          }
+        }
+      }
+    },
+    "queries": [
+      {
+        "kind": "time_series",
+        "spec": {
+          "plugin": {
+            "builder_query": {
+              "kind": "signoz/BuilderQuery",
+              "spec": {
+                "metrics": {
+                  "name": "A",
+                  "signal": "metrics",
+                  "aggregations": [
+                    {
+                      "metric_name": "namedprocess_namegroup_worst_fd_ratio",
+                      "time_aggregation": "max",
+                      "space_aggregation": "max"
+                    }
+                  ],
+                  "filter": {
+                    "expression": "vm = $vm"
+                  },
+                  "group_by": [
+                    {
+                      "name": "groupname"
+                    }
+                  ],
+                  "legend": "{{groupname}}",
+                  "order": [
+                    {
+                      "key": {
+                        "name": "max(max(namedprocess_namegroup_worst_fd_ratio))"
+                      },
+                      "direction": "desc"
+                    }
+                  ],
+                  "limit": 5
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}
