@@ -14,17 +14,20 @@
           )
         );
       system =
-        modules:
+        server: modules:
         lib.nixosSystem {
           system = "x86_64-linux";
           inherit modules;
           # servers/ri-monitoring reads from the other servers what it has to monitor.
-          specialArgs = { inherit servers; };
+          # server is null in images: they are not a server yet.
+          specialArgs = { inherit servers server; };
         };
       # One image per provider, with only templates/nixos/bare.nix in it.
-      images = lib.genAttrs (nixosDirs ./templates) (t: system [ ./templates/${t}/configuration.nix ]);
+      images = lib.genAttrs (nixosDirs ./templates) (
+        t: system null [ ./templates/${t}/configuration.nix ]
+      );
       # What each server's VM runs. Its configuration.nix imports the provider's template.
-      servers = lib.genAttrs (nixosDirs ./servers) (s: system [ ./servers/${s}/configuration.nix ]);
+      servers = lib.genAttrs (nixosDirs ./servers) (s: system s [ ./servers/${s}/configuration.nix ]);
     in
     {
       # modules/nixos switches each VM to the system named after its server.

@@ -10,5 +10,5 @@ module "vm" {
 module "dns" {
   source  = "../../modules/netbird-dns"
   host    = module.vm.connection.netbird_ip
-  domains = ["grafana.awfake.internal"]
+  domains = ["grafana.awfake.internal", "metrics.awfake.internal"]
 }

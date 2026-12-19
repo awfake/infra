@@ -1,4 +1,10 @@
-{ modulesPath, ... }:
+{
+  config,
+  lib,
+  modulesPath,
+  server,
+  ...
+}:
 {
   imports = [ "${modulesPath}/profiles/minimal.nix" ];
 
@@ -74,9 +80,38 @@
   };
 
   # --- Monitoring
-  # servers/ri-monitoring reads it on port 9100, over NetBird.
+  # Sends the metrics to servers/ri-monitoring, and keeps them on disk while NetBird is down.
+  services.vmagent = {
+    enable = server != null;
+    remoteWrite.url = "http://metrics.awfake.internal/api/v1/write";
+    extraArgs = [
+      "-httpListenAddr=127.0.0.1:8429"
+      "-remoteWrite.maxDiskUsagePerURL=1GB"
+    ];
+    prometheusConfig = {
+      # Short, to show spikes.
+      global.scrape_interval = "5s";
+      global.external_labels.vm = server;
+      scrape_configs =
+        let
+          job = job_name: target: {
+            inherit job_name;
+            static_configs = [ { targets = [ target ]; } ];
+          };
+        in
+        [
+          (job "vm" "127.0.0.1:9100")
+          (job "process" "127.0.0.1:9256")
+        ]
+        ++ lib.optional config.services.caddy.enable (job "caddy" "127.0.0.1:2020")
+        ++ lib.optional config.services.cadvisor.enable (
+          job "container" "127.0.0.1:2020" // { metrics_path = "/containers"; }
+        );
+    };
+  };
+  # servers/ri-monitoring also reads it on port 9100, over NetBird, to know the VM is up.
   services.prometheus.exporters.node.enable = true;
-  # CPU per process, read on port 9256. Without a rule, the exporter tracks no process at all.
+  # CPU per process. Without a rule, the exporter tracks no process at all.
   services.prometheus.exporters.process = {
     enable = true;
     settings.process_names = [

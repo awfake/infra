@@ -21,13 +21,6 @@ let
     lib.concatMap (s: lib.attrNames (s.config.reverseProxy.domains or { })) (lib.attrValues servers)
   );
 
-  vmTargets =
-    port:
-    map (vm: {
-      targets = [ "${vm}.vm.awfake.internal:${toString port}" ];
-      labels = { inherit vm; };
-    });
-
   vmDashboard =
     vm:
     let
@@ -58,33 +51,32 @@ in
     ../../templates/nixos/reverse-proxy.nix
   ];
 
-  services.prometheus = {
+  services.victoriametrics = {
     enable = true;
-    listenAddress = "127.0.0.1";
-    globalConfig.scrape_interval = "30s";
+    # Only through the reverse proxy, which gives it its domain.
+    listenAddress = "127.0.0.1:8428";
+    # vmagent sends late data after a NetBird outage, which the query cache would not show.
+    extraOptions = [ "-search.disableCache" ];
+    prometheusConfig.global.scrape_interval = "30s";
 
-    scrapeConfigs = [
+    # The VMs send their own metrics (templates/nixos/bare.nix). Only the apps are read from here.
+    prometheusConfig.scrape_configs = [
       {
-        job_name = "vm";
-        # Short, to show spikes.
+        # A VM that is down sends nothing, so only a read from here can tell it is down.
+        job_name = "health";
         scrape_interval = "5s";
-        static_configs = vmTargets 9100 (lib.attrNames servers);
-      }
-      {
-        job_name = "process";
-        scrape_interval = "5s";
-        static_configs = vmTargets 9256 (lib.attrNames servers);
-      }
-      {
-        job_name = "caddy";
-        scrape_interval = "5s";
-        static_configs = vmTargets 2020 (lib.attrNames servers);
-      }
-      {
-        job_name = "container";
-        scrape_interval = "5s";
-        metrics_path = "/containers";
-        static_configs = vmTargets 2020 (lib.unique (map (s: s.vm) slots));
+        static_configs = map (vm: {
+          targets = [ "${vm}.vm.awfake.internal:9100" ];
+          labels = { inherit vm; };
+        }) (lib.attrNames servers);
+        # Only `up` is kept: the VM already sends these metrics.
+        metric_relabel_configs = [
+          {
+            action = "drop";
+            source_labels = [ "__name__" ];
+            regex = ".+";
+          }
+        ];
       }
       {
         job_name = "app";
@@ -102,7 +94,7 @@ in
             targets = [ domain ];
             labels.app = domain;
           }) otherDomains;
-        # Prometheus asks the blackbox exporter, which makes the request to the app.
+        # VictoriaMetrics asks the blackbox exporter, which makes the request to the app.
         relabel_configs = [
           {
             source_labels = [ "__address__" ];
@@ -115,18 +107,18 @@ in
         ];
       }
     ];
+  };
 
-    exporters.blackbox = {
-      enable = true;
-      listenAddress = "127.0.0.1";
-      configFile = pkgs.writeText "blackbox.yml" "modules: { http: { prober: http } }";
-    };
+  services.prometheus.exporters.blackbox = {
+    enable = true;
+    listenAddress = "127.0.0.1";
+    configFile = pkgs.writeText "blackbox.yml" "modules: { http: { prober: http } }";
   };
 
   services.grafana = {
     enable = true;
     declarativePlugins = with pkgs.grafanaPlugins; [
-      prometheus
+      victoriametrics-metrics-datasource
       victoriametrics-logs-datasource
     ];
     settings = {
@@ -141,10 +133,10 @@ in
     provision = {
       datasources.settings.datasources = [
         {
-          name = "Prometheus";
-          uid = "prometheus";
-          type = "prometheus";
-          url = "http://127.0.0.1:9090";
+          name = "VictoriaMetrics";
+          uid = "victoriametrics";
+          type = "victoriametrics-metrics-datasource";
+          url = "http://127.0.0.1:8428";
           # The scrape interval of the VMs, from which Grafana picks the range of a rate.
           jsonData.timeInterval = "5s";
         }
@@ -160,4 +152,5 @@ in
   };
 
   reverseProxy.domains."grafana.awfake.internal" = 3000;
+  reverseProxy.domains."metrics.awfake.internal" = 8428;
 }

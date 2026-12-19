@@ -14,8 +14,8 @@
       "type": "table",
       "title": "VMs",
       "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
       },
       "gridPos": {
         "x": 0,
@@ -27,10 +27,10 @@
         {
           "refId": "A",
           "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
+            "type": "victoriametrics-metrics-datasource",
+            "uid": "victoriametrics"
           },
-          "expr": "max by (vm) (up{job=\"vm\"})",
+          "expr": "max by (vm) (up{job=\"health\"})",
           "instant": true,
           "range": false,
           "format": "table"
@@ -129,8 +129,8 @@
       "type": "table",
       "title": "Apps",
       "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
       },
       "gridPos": {
         "x": 12,
@@ -142,8 +142,8 @@
         {
           "refId": "A",
           "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
+            "type": "victoriametrics-metrics-datasource",
+            "uid": "victoriametrics"
           },
           "expr": "max by (app) (probe_success{job=\"app\"} or up{job=\"app\"} == 0)",
           "instant": true,
@@ -244,8 +244,8 @@
       "type": "state-timeline",
       "title": "VM history",
       "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
       },
       "gridPos": {
         "x": 0,
@@ -257,10 +257,10 @@
         {
           "refId": "A",
           "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
+            "type": "victoriametrics-metrics-datasource",
+            "uid": "victoriametrics"
           },
-          "expr": "up{job=\"vm\"}",
+          "expr": "up{job=\"health\"}",
           "legendFormat": "{{vm}}",
           "instant": false,
           "range": true
@@ -315,8 +315,8 @@
       "type": "state-timeline",
       "title": "App history",
       "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
       },
       "gridPos": {
         "x": 12,
@@ -328,8 +328,8 @@
         {
           "refId": "A",
           "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
+            "type": "victoriametrics-metrics-datasource",
+            "uid": "victoriametrics"
           },
           "expr": "probe_success{job=\"app\"} or up{job=\"app\"} == 0",
           "legendFormat": "{{app}}",
@@ -386,8 +386,8 @@
       "type": "timeseries",
       "title": "CPU usage",
       "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
       },
       "gridPos": {
         "x": 0,
@@ -399,8 +399,8 @@
         {
           "refId": "A",
           "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
+            "type": "victoriametrics-metrics-datasource",
+            "uid": "victoriametrics"
           },
           "expr": "1 - avg by (vm) (rate(node_cpu_seconds_total{mode=\"idle\"}[$__rate_interval]))",
           "legendFormat": "{{vm}}"
@@ -440,8 +440,8 @@
       "type": "timeseries",
       "title": "Memory usage",
       "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
       },
       "gridPos": {
         "x": 12,
@@ -453,8 +453,8 @@
         {
           "refId": "A",
           "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
+            "type": "victoriametrics-metrics-datasource",
+            "uid": "victoriametrics"
           },
           "expr": "1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes",
           "legendFormat": "{{vm}}"
