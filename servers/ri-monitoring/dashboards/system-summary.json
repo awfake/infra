@@ -411,7 +411,7 @@
           "links": [
             {
               "title": "Logs of ${__field.labels.vm}",
-              "url": "/explore?schemaVersion=1&panes={\"logs\":{\"datasource\":\"victorialogs\",\"queries\":[{\"refId\":\"A\",\"datasource\":{\"type\":\"victoriametrics-logs-datasource\",\"uid\":\"victorialogs\"},\"expr\":\"_stream:{_HOSTNAME=\\\"${__field.labels.vm}\\\"}\",\"queryType\":\"instant\"}],\"range\":{\"from\":\"${__from}\",\"to\":\"${__to}\"}}}"
+              "url": "/explore?schemaVersion=1&panes={\"logs\":{\"datasource\":\"victorialogs\",\"queries\":[{\"refId\":\"A\",\"datasource\":{\"type\":\"victoriametrics-logs-datasource\",\"uid\":\"victorialogs\"},\"expr\":\"_stream:{host=\\\"${__field.labels.vm}\\\"}\",\"queryType\":\"instant\"}],\"range\":{\"from\":\"${__from}\",\"to\":\"${__to}\"}}}"
             }
           ]
         },
@@ -465,7 +465,7 @@
           "links": [
             {
               "title": "Logs of ${__field.labels.vm}",
-              "url": "/explore?schemaVersion=1&panes={\"logs\":{\"datasource\":\"victorialogs\",\"queries\":[{\"refId\":\"A\",\"datasource\":{\"type\":\"victoriametrics-logs-datasource\",\"uid\":\"victorialogs\"},\"expr\":\"_stream:{_HOSTNAME=\\\"${__field.labels.vm}\\\"}\",\"queryType\":\"instant\"}],\"range\":{\"from\":\"${__from}\",\"to\":\"${__to}\"}}}"
+              "url": "/explore?schemaVersion=1&panes={\"logs\":{\"datasource\":\"victorialogs\",\"queries\":[{\"refId\":\"A\",\"datasource\":{\"type\":\"victoriametrics-logs-datasource\",\"uid\":\"victorialogs\"},\"expr\":\"_stream:{host=\\\"${__field.labels.vm}\\\"}\",\"queryType\":\"instant\"}],\"range\":{\"from\":\"${__from}\",\"to\":\"${__to}\"}}}"
             }
           ]
         },

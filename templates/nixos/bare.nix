@@ -68,15 +68,34 @@
   };
 
   # --- Logging
-  services.journald.upload = {
-    enable = true;
-    settings.Upload.URL = "http://logs.awfake.internal:80/insert/journald"; # Do not remove the port.
-  };
-  # The logs server is only reachable over NetBird.
-  systemd.services.systemd-journal-upload = {
-    wantedBy = [ "netbird-login.service" ];
-    after = [ "netbird-login.service" ];
-    unitConfig.ConditionPathExists = "/var/lib/netbird-join/setup-key";
+  services.vector = {
+    enable = server != null;
+    journaldAccess = true;
+    settings = {
+      data_dir = "/var/lib/vector";
+      sources.journald = {
+        type = "journald";
+        # Only for the first start: systemd-journal-upload already sent the older entries.
+        # Later starts continue from Vector's checkpoint.
+        since_now = true;
+      };
+      transforms.parse = {
+        type = "remap";
+        inputs = [ "journald" ];
+        source = builtins.readFile ./vector-journald.vrl;
+      };
+      sinks.victorialogs = {
+        type = "http";
+        inputs = [ "parse" ];
+        uri = "http://logs.awfake.internal/insert/jsonline?_stream_fields=host,_SYSTEMD_UNIT,CONTAINER_NAME&_msg_field=message&_time_field=timestamp";
+        encoding.codec = "json";
+        framing.method = "newline_delimited";
+        compression = "gzip";
+        # Moves the journal checkpoint only after the logs server has the entries, so none are
+        # lost while it is unreachable.
+        acknowledgements.enabled = true;
+      };
+    };
   };
 
   # --- Monitoring

@@ -28,7 +28,7 @@
       "links": [
         {
           "title": "Logs of ${__field.labels.container_label_com_docker_compose_service}",
-          "url": "/explore?schemaVersion=1&panes={\"logs\":{\"datasource\":\"victorialogs\",\"queries\":[{\"refId\":\"A\",\"datasource\":{\"type\":\"victoriametrics-logs-datasource\",\"uid\":\"victorialogs\"},\"expr\":\"_stream:{_HOSTNAME=\\\"${vm}\\\"} COM_DOCKER_COMPOSE_PROJECT:=\\\"${slot}\\\" COM_DOCKER_COMPOSE_SERVICE:=\\\"${__field.labels.container_label_com_docker_compose_service}\\\"\",\"queryType\":\"instant\"}],\"range\":{\"from\":\"${__from}\",\"to\":\"${__to}\"}}}"
+          "url": "/explore?schemaVersion=1&panes={\"logs\":{\"datasource\":\"victorialogs\",\"queries\":[{\"refId\":\"A\",\"datasource\":{\"type\":\"victoriametrics-logs-datasource\",\"uid\":\"victorialogs\"},\"expr\":\"_stream:{host=\\\"${vm}\\\"} COM_DOCKER_COMPOSE_PROJECT:=\\\"${slot}\\\" COM_DOCKER_COMPOSE_SERVICE:=\\\"${__field.labels.container_label_com_docker_compose_service}\\\"\",\"queryType\":\"instant\"}],\"range\":{\"from\":\"${__from}\",\"to\":\"${__to}\"}}}"
         }
       ]
     },

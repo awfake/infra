@@ -96,7 +96,7 @@
             "type": "victoriametrics-logs-datasource",
             "uid": "victorialogs"
           },
-          "expr": "_stream:{_HOSTNAME=\"${vm}\"} PRIORITY:<=3",
+          "expr": "_stream:{host=\"${vm}\"} level:in(emerg,alert,critical,error,fatal)",
           "queryType": "instant",
           "maxLines": 100
         }

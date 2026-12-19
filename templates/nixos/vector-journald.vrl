@@ -1,0 +1,21 @@
+del(.source_type)
+# journald's internal fields (sequence numbers, monotonic time) are only noise in queries.
+. = filter(.) -> |key, _value| { !starts_with(key, "__") }
+
+if exists(.PRIORITY) {
+  .level = get!({
+    "0": "emerg", "1": "alert", "2": "critical", "3": "error",
+    "4": "warning", "5": "notice", "6": "info", "7": "debug"
+  }, [string!(.PRIORITY)])
+}
+
+# Apps that log JSON lines (e.g. Redmine) get their fields searchable, and their own level
+# instead of the stdout/stderr one that Docker gives them. journald's fields win on a clash.
+parsed, err = parse_json(.message)
+if err == null && is_object(parsed) {
+  parsed = object!(parsed)
+  . = merge(parsed, .)
+  if is_string(parsed.level) {
+    .level = downcase!(parsed.level)
+  }
+}

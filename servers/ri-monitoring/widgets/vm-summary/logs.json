@@ -13,7 +13,7 @@
         "type": "victoriametrics-logs-datasource",
         "uid": "victorialogs"
       },
-      "expr": "_stream:{_HOSTNAME=\"${vm}\"}",
+      "expr": "_stream:{host=\"${vm}\"}",
       "queryType": "instant",
       "maxLines": 1000
     }
