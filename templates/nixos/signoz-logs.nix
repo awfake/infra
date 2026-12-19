@@ -5,14 +5,14 @@
 {
   services.vector.settings = {
     sources.journald_signoz.type = "journald";
-    transforms.signoz = {
+    transforms.parse_signoz = {
       type = "remap";
       inputs = [ "journald_signoz" ];
       source = builtins.readFile ./vector-journald.vrl + builtins.readFile ./vector-signoz.vrl;
     };
     sinks.signoz = {
       type = "http";
-      inputs = [ "signoz" ];
+      inputs = [ "parse_signoz" ];
       uri = "http://signoz-ingest.awfake.internal/";
       # A JSON array of the logs.
       encoding.codec = "json";
