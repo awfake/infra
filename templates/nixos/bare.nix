@@ -95,6 +95,7 @@
       };
     };
   };
+  systemd.services.vector.environment.VECTOR_LOG_FORMAT = "json";
 
   # --- Monitoring
   # Sends the metrics to servers/ri-monitoring, and keeps them on disk while NetBird is down.
@@ -104,6 +105,7 @@
     extraArgs = [
       "-httpListenAddr=127.0.0.1:8429"
       "-remoteWrite.maxDiskUsagePerURL=1GB"
+      "-loggerFormat=json"
     ];
     prometheusConfig = {
       # Short, to show spikes.
@@ -127,7 +129,10 @@
     };
   };
   # servers/ri-monitoring also reads it on port 9100, over NetBird, to know the VM is up.
-  services.prometheus.exporters.node.enable = true;
+  services.prometheus.exporters.node = {
+    enable = true;
+    extraFlags = [ "--log.format=json" ];
+  };
   # CPU per process. Without a rule, the exporter tracks no process at all.
   services.prometheus.exporters.process = {
     enable = true;

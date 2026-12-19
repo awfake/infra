@@ -19,3 +19,10 @@ if err == null && is_object(parsed) {
     .level = downcase!(parsed.level)
   }
 }
+
+# nginx's error log has no JSON option, and Docker marks all of it as an error because it goes to
+# stderr, startup notices included. Its own level is in the line.
+nginx, err = parse_regex(.message, r'^\d{4}/\d\d/\d\d \d\d:\d\d:\d\d \[(?P<level>[a-z]+)\]')
+if err == null {
+  .level = nginx.level
+}

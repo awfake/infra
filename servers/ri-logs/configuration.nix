@@ -15,6 +15,7 @@
       "-retentionPeriod=30d"
       # Drops the oldest days early rather than fill the disk.
       "-retention.maxDiskUsagePercent=80"
+      "-loggerFormat=json"
     ];
   };
 

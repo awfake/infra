@@ -106,7 +106,7 @@
             "type": "victoriametrics-logs-datasource",
             "uid": "victorialogs"
           },
-          "expr": "_stream:{host=\"${vm}\"} COM_DOCKER_COMPOSE_PROJECT:=\"${slot}\" level:in(emerg,alert,critical,error,fatal)",
+          "expr": "_stream:{host=\"${vm}\"} COM_DOCKER_COMPOSE_PROJECT:=\"${slot}\" level:in(emerg,alert,critical,crit,error,fatal)",
           "queryType": "instant",
           "maxLines": 100
         }

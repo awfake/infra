@@ -51,7 +51,10 @@ in
     # Only through the reverse proxy, which gives it its domain.
     listenAddress = "127.0.0.1:8428";
     # vmagent sends late data after a NetBird outage, which the query cache would not show.
-    extraOptions = [ "-search.disableCache" ];
+    extraOptions = [
+      "-search.disableCache"
+      "-loggerFormat=json"
+    ];
     prometheusConfig.global.scrape_interval = "30s";
 
     # The VMs send their own metrics (templates/nixos/bare.nix). Only the apps are read from here.
