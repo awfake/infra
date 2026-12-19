@@ -149,6 +149,63 @@ in
         }
       ];
       dashboards.settings.providers = [ { options.path = dashboards; } ];
+      # Seen only in Grafana, under Alerting: nothing sends them anywhere yet.
+      alerting.rules.settings = {
+        apiVersion = 1;
+        groups = [
+          {
+            orgId = 1;
+            name = "VMs";
+            folder = "Alerts";
+            interval = "1m";
+            rules = [
+              {
+                uid = "disk-full";
+                title = "Disk over 80%";
+                condition = "B";
+                data = [
+                  {
+                    refId = "A";
+                    datasourceUid = "victoriametrics";
+                    relativeTimeRange = {
+                      from = 600;
+                      to = 0;
+                    };
+                    # One alert per VM.
+                    model = {
+                      refId = "A";
+                      instant = true;
+                      expr = ''1 - node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}'';
+                    };
+                  }
+                  {
+                    refId = "B";
+                    datasourceUid = "__expr__";
+                    model = {
+                      refId = "B";
+                      type = "threshold";
+                      expression = "A";
+                      conditions = [
+                        {
+                          evaluator = {
+                            type = "gt";
+                            params = [ 0.8 ];
+                          };
+                        }
+                      ];
+                    };
+                  }
+                ];
+                for = "5m";
+                # A VM that is down shows on the status dashboard instead.
+                noDataState = "OK";
+                execErrState = "Error";
+                annotations.summary = "{{ $labels.vm }}: disk {{ humanizePercentage $values.A.Value }} full";
+              }
+            ];
+          }
+        ];
+      };
     };
   };
 
