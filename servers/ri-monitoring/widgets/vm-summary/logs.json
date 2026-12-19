@@ -1,0 +1,27 @@
+{
+  "type": "logs",
+  "title": "Logs",
+  "description": "Select a time range on a graph to see the logs from that time.",
+  "datasource": {
+    "type": "victoriametrics-logs-datasource",
+    "uid": "victorialogs"
+  },
+  "targets": [
+    {
+      "refId": "A",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "expr": "_stream:{_HOSTNAME=\"${vm}\"}",
+      "queryType": "instant",
+      "maxLines": 1000
+    }
+  ],
+  "options": {
+    "showTime": true,
+    "wrapLogMessage": true,
+    "sortOrder": "Descending",
+    "enableLogDetails": true
+  }
+}

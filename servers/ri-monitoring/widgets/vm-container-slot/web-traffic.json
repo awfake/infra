@@ -1,0 +1,49 @@
+{
+  "type": "timeseries",
+  "title": "Web traffic",
+  "description": "What users send and receive, through the reverse proxy.",
+  "datasource": {
+    "type": "victoriametrics-metrics-datasource",
+    "uid": "victoriametrics"
+  },
+  "targets": [
+    {
+      "refId": "A",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "sum(rate(caddy_http_request_size_bytes_sum{vm=\"${vm}\", handler=\"subroute\", host=\"${domain}\"}[$__rate_interval])) * 8",
+      "legendFormat": "In"
+    },
+    {
+      "refId": "B",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "sum(rate(caddy_http_response_size_bytes_sum{vm=\"${vm}\", handler=\"subroute\", host=\"${domain}\"}[$__rate_interval])) * 8",
+      "legendFormat": "Out"
+    }
+  ],
+  "fieldConfig": {
+    "defaults": {
+      "unit": "bps",
+      "min": 0,
+      "custom": {
+        "fillOpacity": 10,
+        "showPoints": "never"
+      }
+    },
+    "overrides": []
+  },
+  "options": {
+    "legend": {
+      "showLegend": true,
+      "placement": "bottom"
+    },
+    "tooltip": {
+      "mode": "multi"
+    }
+  }
+}

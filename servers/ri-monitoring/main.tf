@@ -57,17 +57,33 @@ provider "grafana" {
   auth = "admin:${random_password.grafana_admin.result}"
 }
 
-# Panels that anyone can add to a dashboard of their own, from widgets/. They use the dashboard's
-# `vm` variable.
+# The widgets of dashboards/, from widgets/<dashboard>/, as panels that anyone can add to a dashboard
+# of their own. Such a dashboard needs the variables they use, like those of dashboards/.
+locals {
+  widgets = {
+    for f in fileset("${path.module}/widgets", "*/*.json") :
+    f => {
+      folder = dirname(f)
+      json   = file("${path.module}/widgets/${f}")
+    }
+  }
+}
+
 resource "grafana_folder" "widgets" {
   title      = "Widgets"
   depends_on = [terraform_data.grafana_admin, module.dns]
 }
 
+# widgets/<name>/ holds the widgets of dashboards/<name>.json, and its folder takes that dashboard's title.
+resource "grafana_folder" "widget_folder" {
+  for_each          = toset([for w in local.widgets : w.folder])
+  title             = jsondecode(file("${path.module}/dashboards/${each.key}.json")).title
+  parent_folder_uid = grafana_folder.widgets.uid
+}
+
 resource "grafana_library_panel" "widget" {
-  for_each   = fileset("${path.module}/widgets", "*.json")
-  uid        = trimsuffix(each.value, ".json")
-  name       = jsondecode(file("${path.module}/widgets/${each.value}")).title
-  folder_uid = grafana_folder.widgets.uid
-  model_json = file("${path.module}/widgets/${each.value}")
+  for_each   = local.widgets
+  name       = jsondecode(each.value.json).title
+  folder_uid = grafana_folder.widget_folder[each.value.folder].uid
+  model_json = each.value.json
 }

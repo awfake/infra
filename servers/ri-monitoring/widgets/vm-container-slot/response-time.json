@@ -1,0 +1,50 @@
+{
+  "type": "timeseries",
+  "title": "Response time",
+  "description": "Half of the requests are faster than the median, 95% are faster than p95.",
+  "datasource": {
+    "type": "victoriametrics-metrics-datasource",
+    "uid": "victoriametrics"
+  },
+  "targets": [
+    {
+      "refId": "A",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "histogram_quantile(0.5, sum by (le) (rate(caddy_http_request_duration_seconds_bucket{vm=\"${vm}\", handler=\"subroute\", host=\"${domain}\"}[$__rate_interval])))",
+      "legendFormat": "Median"
+    },
+    {
+      "refId": "B",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "histogram_quantile(0.95, sum by (le) (rate(caddy_http_request_duration_seconds_bucket{vm=\"${vm}\", handler=\"subroute\", host=\"${domain}\"}[$__rate_interval])))",
+      "legendFormat": "p95"
+    }
+  ],
+  "fieldConfig": {
+    "defaults": {
+      "unit": "s",
+      "min": 0,
+      "custom": {
+        "fillOpacity": 0,
+        "spanNulls": true,
+        "showPoints": "auto"
+      }
+    },
+    "overrides": []
+  },
+  "options": {
+    "legend": {
+      "showLegend": true,
+      "placement": "bottom"
+    },
+    "tooltip": {
+      "mode": "multi"
+    }
+  }
+}

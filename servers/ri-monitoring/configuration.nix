@@ -21,28 +21,23 @@ let
     lib.concatMap (s: lib.attrNames (s.config.reverseProxy.domains or { })) (lib.attrValues servers)
   );
 
-  vmDashboard =
-    vm:
+  # A dashboard in dashboards/ lists the widgets it shows, from widgets/, and where. Panels that
+  # only it shows are in it as they are.
+  dashboard =
+    file:
     let
-      template = lib.importJSON ./dashboards/vm.json;
-      panels = lib.filter (p: p.title != "Slots" || slotsOf vm != { }) template.panels;
+      template = lib.importJSON file;
+      panels = map (
+        p:
+        if p ? widget then
+          lib.importJSON ./widgets/${p.widget}.json // lib.removeAttrs p [ "widget" ]
+        else
+          p
+      ) template.panels;
     in
-    pkgs.writeText "${vm}.json" (
-      lib.replaceStrings [ "@vm@" ] [ vm ] (lib.toJSON (template // { inherit panels; }))
-    );
-  slotDashboard =
-    s:
-    pkgs.writeText "slot.json" (
-      lib.replaceStrings [ "@vm@" "@slot@" "@domain@" ] [ s.vm s.slot s.domain ] (
-        lib.readFile ./dashboards/slot.json
-      )
-    );
+    pkgs.writeText (baseNameOf file) (lib.toJSON (template // { inherit panels; }));
   dashboards = pkgs.linkFarm "dashboards" (
-    {
-      "status.json" = ./dashboards/status.json;
-    }
-    // lib.mapAttrs' (vm: _: lib.nameValuePair "${vm}.json" (vmDashboard vm)) servers
-    // lib.listToAttrs (map (s: lib.nameValuePair "${s.vm}_${s.slot}.json" (slotDashboard s)) slots)
+    lib.mapAttrs (f: _: dashboard ./dashboards/${f}) (builtins.readDir ./dashboards)
   );
 in
 {
@@ -86,7 +81,8 @@ in
           map (s: {
             targets = [ s.domain ];
             labels = {
-              inherit (s) vm slot;
+              # The slot dashboard picks the domain by it.
+              inherit (s) vm slot domain;
               app = "${s.vm} / ${s.slot}";
             };
           }) slots
@@ -133,7 +129,7 @@ in
       security.admin_password = "$__file{/run/credentials/grafana.service/admin-password}";
       # Required, but it only encrypts data source passwords, and there are none.
       security.secret_key = "unused";
-      dashboards.default_home_dashboard_path = "${./dashboards/status.json}";
+      dashboards.default_home_dashboard_path = "${dashboard ./dashboards/system-summary.json}";
     };
     provision = {
       datasources.settings.datasources = [

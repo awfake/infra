@@ -1,0 +1,45 @@
+{
+  "type": "timeseries",
+  "title": "Requests",
+  "description": "Each bar is the number of requests in its slice of time.",
+  "datasource": {
+    "type": "victoriametrics-metrics-datasource",
+    "uid": "victoriametrics"
+  },
+  "targets": [
+    {
+      "refId": "A",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "clamp_min((sum(caddy_http_requests_total{vm=\"${vm}\", handler=\"subroute\", host=\"${domain}\"}) or 0 * sum(up{job=\"caddy\", vm=\"${vm}\"} == 1)) - (sum(caddy_http_requests_total{vm=\"${vm}\", handler=\"subroute\", host=\"${domain}\"} offset $__interval) or 0 * sum(up{job=\"caddy\", vm=\"${vm}\"} offset $__interval == 1)), 0)",
+      "legendFormat": "Requests"
+    }
+  ],
+  "fieldConfig": {
+    "defaults": {
+      "unit": "short",
+      "min": 0,
+      "custom": {
+        "drawStyle": "bars",
+        "barAlignment": -1,
+        "fillOpacity": 80,
+        "lineWidth": 1,
+        "showPoints": "never"
+      },
+      "decimals": 0
+    },
+    "overrides": []
+  },
+  "options": {
+    "legend": {
+      "showLegend": false,
+      "placement": "bottom"
+    },
+    "tooltip": {
+      "mode": "multi"
+    }
+  },
+  "maxDataPoints": 360
+}

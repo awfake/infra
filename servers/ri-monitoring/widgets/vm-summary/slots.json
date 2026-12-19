@@ -1,0 +1,125 @@
+{
+  "type": "table",
+  "title": "Slots",
+  "datasource": {
+    "type": "victoriametrics-metrics-datasource",
+    "uid": "victoriametrics"
+  },
+  "targets": [
+    {
+      "refId": "A",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "max by (slot) (probe_success{job=\"app\", vm=\"${vm}\", slot!=\"\"} or up{job=\"app\", vm=\"${vm}\", slot!=\"\"} == 0)",
+      "instant": true,
+      "range": false,
+      "format": "table"
+    }
+  ],
+  "fieldConfig": {
+    "defaults": {
+      "mappings": [
+        {
+          "type": "value",
+          "options": {
+            "0": {
+              "text": "● Down",
+              "color": "red"
+            },
+            "1": {
+              "text": "● Up",
+              "color": "green"
+            }
+          }
+        }
+      ],
+      "thresholds": {
+        "mode": "absolute",
+        "steps": [
+          {
+            "color": "red",
+            "value": null
+          },
+          {
+            "color": "green",
+            "value": 1
+          }
+        ]
+      },
+      "color": {
+        "mode": "thresholds"
+      }
+    },
+    "overrides": [
+      {
+        "matcher": {
+          "id": "byName",
+          "options": "Status"
+        },
+        "properties": [
+          {
+            "id": "custom.cellOptions",
+            "value": {
+              "type": "color-text"
+            }
+          },
+          {
+            "id": "custom.width",
+            "value": 100
+          },
+          {
+            "id": "custom.align",
+            "value": "right"
+          }
+        ]
+      },
+      {
+        "matcher": {
+          "id": "byName",
+          "options": "Slot"
+        },
+        "properties": [
+          {
+            "id": "links",
+            "value": [
+              {
+                "title": "Open dashboard",
+                "url": "/d/vm-container-slot?var-vm=${vm}&var-slot=${__value.raw}"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "options": {
+    "showHeader": false
+  },
+  "transformations": [
+    {
+      "id": "organize",
+      "options": {
+        "excludeByName": {
+          "Time": true
+        },
+        "renameByName": {
+          "slot": "Slot",
+          "Value": "Status"
+        }
+      }
+    },
+    {
+      "id": "sortBy",
+      "options": {
+        "sort": [
+          {
+            "field": "Status",
+            "desc": false
+          }
+        ]
+      }
+    }
+  ]
+}

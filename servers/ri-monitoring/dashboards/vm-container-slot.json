@@ -1,0 +1,162 @@
+{
+  "uid": "vm-container-slot",
+  "title": "VM: Container Slot",
+  "tags": [],
+  "schemaVersion": 39,
+  "refresh": "5s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "widget": "vm-container-slot/requests",
+      "id": 1,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 8,
+        "h": 8
+      }
+    },
+    {
+      "widget": "vm-container-slot/errors",
+      "id": 2,
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 8,
+        "h": 8
+      }
+    },
+    {
+      "widget": "vm-container-slot/response-time",
+      "id": 3,
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 8,
+        "h": 8
+      }
+    },
+    {
+      "widget": "vm-container-slot/cpu-usage-by-container",
+      "id": 4,
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "widget": "vm-container-slot/memory-usage-by-container",
+      "id": 5,
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "widget": "vm-container-slot/web-traffic",
+      "id": 6,
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "widget": "vm-container-slot/network-bandwidth-by-container",
+      "id": 7,
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "widget": "vm-container-slot/logs",
+      "id": 8,
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 24,
+        "h": 14
+      }
+    }
+  ],
+  "annotations": {
+    "list": [
+      {
+        "name": "Errors in logs",
+        "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victorialogs"
+        },
+        "enable": true,
+        "iconColor": "red",
+        "target": {
+          "refId": "Anno",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "expr": "_stream:{_HOSTNAME=\"${vm}\"} COM_DOCKER_COMPOSE_PROJECT:=\"${slot}\" PRIORITY:<=3",
+          "queryType": "instant",
+          "maxLines": 100
+        }
+      }
+    ]
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "vm",
+        "label": "VM",
+        "type": "query",
+        "datasource": {
+          "type": "victoriametrics-metrics-datasource",
+          "uid": "victoriametrics"
+        },
+        "query": "label_values(up{job=\"app\", slot!=\"\"}, vm)",
+        "definition": "label_values(up{job=\"app\", slot!=\"\"}, vm)",
+        "refresh": 1,
+        "sort": 1,
+        "hide": 0
+      },
+      {
+        "name": "slot",
+        "label": "Slot",
+        "type": "query",
+        "datasource": {
+          "type": "victoriametrics-metrics-datasource",
+          "uid": "victoriametrics"
+        },
+        "query": "label_values(up{job=\"app\", vm=\"$vm\"}, slot)",
+        "definition": "label_values(up{job=\"app\", vm=\"$vm\"}, slot)",
+        "refresh": 1,
+        "sort": 1,
+        "hide": 0
+      },
+      {
+        "name": "domain",
+        "label": "Domain",
+        "type": "query",
+        "datasource": {
+          "type": "victoriametrics-metrics-datasource",
+          "uid": "victoriametrics"
+        },
+        "query": "label_values(up{job=\"app\", vm=\"$vm\", slot=\"$slot\"}, domain)",
+        "definition": "label_values(up{job=\"app\", vm=\"$vm\", slot=\"$slot\"}, domain)",
+        "refresh": 1,
+        "sort": 1,
+        "hide": 2
+      }
+    ]
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "type": "timeseries",
+  "title": "Network bandwidth",
+  "datasource": {
+    "type": "victoriametrics-metrics-datasource",
+    "uid": "victoriametrics"
+  },
+  "targets": [
+    {
+      "refId": "A",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "sum(rate(node_network_receive_bytes_total{vm=\"${vm}\", device=~\"e.*\"}[$__rate_interval])) * 8",
+      "legendFormat": "In"
+    },
+    {
+      "refId": "B",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "sum(rate(node_network_transmit_bytes_total{vm=\"${vm}\", device=~\"e.*\"}[$__rate_interval])) * 8",
+      "legendFormat": "Out"
+    }
+  ],
+  "fieldConfig": {
+    "defaults": {
+      "unit": "bps",
+      "min": 0,
+      "custom": {
+        "fillOpacity": 10,
+        "showPoints": "never"
+      }
+    },
+    "overrides": []
+  },
+  "options": {
+    "legend": {
+      "showLegend": true,
+      "placement": "bottom"
+    },
+    "tooltip": {
+      "mode": "multi"
+    }
+  }
+}

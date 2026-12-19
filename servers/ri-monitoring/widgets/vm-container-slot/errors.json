@@ -1,0 +1,88 @@
+{
+  "type": "timeseries",
+  "title": "Errors",
+  "description": "Each bar is the number of failed requests in its slice of time.",
+  "datasource": {
+    "type": "victoriametrics-metrics-datasource",
+    "uid": "victoriametrics"
+  },
+  "targets": [
+    {
+      "refId": "A",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "clamp_min((sum(caddy_http_request_duration_seconds_count{vm=\"${vm}\", handler=\"subroute\", host=\"${domain}\", code=~\"5..\"}) or 0 * sum(up{job=\"caddy\", vm=\"${vm}\"} == 1)) - (sum(caddy_http_request_duration_seconds_count{vm=\"${vm}\", handler=\"subroute\", host=\"${domain}\", code=~\"5..\"} offset $__interval) or 0 * sum(up{job=\"caddy\", vm=\"${vm}\"} offset $__interval == 1)), 0)",
+      "legendFormat": "Server errors (5xx)"
+    },
+    {
+      "refId": "B",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "clamp_min((sum(caddy_http_request_duration_seconds_count{vm=\"${vm}\", handler=\"subroute\", host=\"${domain}\", code=~\"4..\"}) or 0 * sum(up{job=\"caddy\", vm=\"${vm}\"} == 1)) - (sum(caddy_http_request_duration_seconds_count{vm=\"${vm}\", handler=\"subroute\", host=\"${domain}\", code=~\"4..\"} offset $__interval) or 0 * sum(up{job=\"caddy\", vm=\"${vm}\"} offset $__interval == 1)), 0)",
+      "legendFormat": "Client errors (4xx)"
+    }
+  ],
+  "fieldConfig": {
+    "defaults": {
+      "unit": "short",
+      "min": 0,
+      "custom": {
+        "drawStyle": "bars",
+        "barAlignment": -1,
+        "fillOpacity": 80,
+        "lineWidth": 1,
+        "showPoints": "never",
+        "stacking": {
+          "mode": "normal"
+        }
+      },
+      "decimals": 0
+    },
+    "overrides": [
+      {
+        "matcher": {
+          "id": "byName",
+          "options": "Server errors (5xx)"
+        },
+        "properties": [
+          {
+            "id": "color",
+            "value": {
+              "mode": "fixed",
+              "fixedColor": "red"
+            }
+          }
+        ]
+      },
+      {
+        "matcher": {
+          "id": "byName",
+          "options": "Client errors (4xx)"
+        },
+        "properties": [
+          {
+            "id": "color",
+            "value": {
+              "mode": "fixed",
+              "fixedColor": "orange"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "options": {
+    "legend": {
+      "showLegend": true,
+      "placement": "bottom"
+    },
+    "tooltip": {
+      "mode": "multi"
+    }
+  },
+  "maxDataPoints": 360
+}

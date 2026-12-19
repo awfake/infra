@@ -1,0 +1,49 @@
+{
+  "type": "timeseries",
+  "title": "Network bandwidth by container",
+  "description": "All traffic, also between the containers.",
+  "datasource": {
+    "type": "victoriametrics-metrics-datasource",
+    "uid": "victoriametrics"
+  },
+  "targets": [
+    {
+      "refId": "A",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "sum by (container_label_com_docker_compose_service) (rate(container_network_receive_bytes_total{vm=\"${vm}\", container_label_com_docker_compose_project=\"${slot}\"}[$__rate_interval])) * 8",
+      "legendFormat": "{{container_label_com_docker_compose_service}} in"
+    },
+    {
+      "refId": "B",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "sum by (container_label_com_docker_compose_service) (rate(container_network_transmit_bytes_total{vm=\"${vm}\", container_label_com_docker_compose_project=\"${slot}\"}[$__rate_interval])) * 8",
+      "legendFormat": "{{container_label_com_docker_compose_service}} out"
+    }
+  ],
+  "fieldConfig": {
+    "defaults": {
+      "unit": "bps",
+      "min": 0,
+      "custom": {
+        "fillOpacity": 10,
+        "showPoints": "never"
+      }
+    },
+    "overrides": []
+  },
+  "options": {
+    "legend": {
+      "showLegend": true,
+      "placement": "bottom"
+    },
+    "tooltip": {
+      "mode": "multi"
+    }
+  }
+}

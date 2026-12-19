@@ -1,0 +1,124 @@
+{
+  "uid": "vm-summary",
+  "title": "VM: Summary",
+  "tags": [],
+  "schemaVersion": 39,
+  "refresh": "5s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "widget": "vm-summary/slots",
+      "id": 1,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 5
+      }
+    },
+    {
+      "widget": "vm-summary/cpu-usage-by-core",
+      "id": 2,
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "widget": "vm-summary/cpu-usage-by-process",
+      "id": 6,
+      "gridPos": {
+        "x": 12,
+        "y": 5,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "widget": "vm-summary/memory-usage",
+      "id": 3,
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "widget": "vm-summary/file-system-usage",
+      "id": 4,
+      "gridPos": {
+        "x": 12,
+        "y": 13,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "widget": "vm-summary/network-bandwidth",
+      "id": 5,
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 24,
+        "h": 8
+      }
+    },
+    {
+      "widget": "vm-summary/logs",
+      "id": 7,
+      "gridPos": {
+        "x": 0,
+        "y": 29,
+        "w": 24,
+        "h": 14
+      }
+    }
+  ],
+  "annotations": {
+    "list": [
+      {
+        "name": "Errors in logs",
+        "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victorialogs"
+        },
+        "enable": true,
+        "iconColor": "red",
+        "target": {
+          "refId": "Anno",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "expr": "_stream:{_HOSTNAME=\"${vm}\"} PRIORITY:<=3",
+          "queryType": "instant",
+          "maxLines": 100
+        }
+      }
+    ]
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "vm",
+        "label": "VM",
+        "type": "query",
+        "datasource": {
+          "type": "victoriametrics-metrics-datasource",
+          "uid": "victoriametrics"
+        },
+        "query": "label_values(up{job=\"health\"}, vm)",
+        "definition": "label_values(up{job=\"health\"}, vm)",
+        "refresh": 1,
+        "sort": 1,
+        "hide": 0
+      }
+    ]
+  }
+}

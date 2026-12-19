@@ -1,0 +1,96 @@
+{
+  "type": "timeseries",
+  "title": "File system usage",
+  "datasource": {
+    "type": "victoriametrics-metrics-datasource",
+    "uid": "victoriametrics"
+  },
+  "targets": [
+    {
+      "refId": "A",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "1 - node_filesystem_avail_bytes{vm=\"${vm}\", mountpoint=\"/\"} / node_filesystem_size_bytes{vm=\"${vm}\", mountpoint=\"/\"}",
+      "legendFormat": "Used %"
+    },
+    {
+      "refId": "B",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "node_filesystem_size_bytes{vm=\"${vm}\", mountpoint=\"/\"} - node_filesystem_avail_bytes{vm=\"${vm}\", mountpoint=\"/\"}",
+      "legendFormat": "Used"
+    },
+    {
+      "refId": "C",
+      "datasource": {
+        "type": "victoriametrics-metrics-datasource",
+        "uid": "victoriametrics"
+      },
+      "expr": "node_filesystem_size_bytes{vm=\"${vm}\", mountpoint=\"/\"}",
+      "legendFormat": "Total"
+    }
+  ],
+  "fieldConfig": {
+    "defaults": {
+      "unit": "percentunit",
+      "min": 0,
+      "max": 1,
+      "custom": {
+        "fillOpacity": 10,
+        "showPoints": "never"
+      }
+    },
+    "overrides": [
+      {
+        "matcher": {
+          "id": "byRegexp",
+          "options": "^(Used|Total)$"
+        },
+        "properties": [
+          {
+            "id": "unit",
+            "value": "bytes"
+          },
+          {
+            "id": "max"
+          },
+          {
+            "id": "custom.lineWidth",
+            "value": 0
+          },
+          {
+            "id": "custom.fillOpacity",
+            "value": 0
+          },
+          {
+            "id": "custom.axisPlacement",
+            "value": "hidden"
+          },
+          {
+            "id": "color",
+            "value": {
+              "mode": "fixed",
+              "fixedColor": "text"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "options": {
+    "legend": {
+      "showLegend": true,
+      "placement": "bottom",
+      "calcs": [
+        "lastNotNull"
+      ]
+    },
+    "tooltip": {
+      "mode": "multi"
+    }
+  }
+}
