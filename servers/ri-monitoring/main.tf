@@ -3,9 +3,9 @@ module "vm" {
   name     = "ri-monitoring"
   template = "nixos-onprem"
   # Most of it for SigNoz (signoz.nix): ClickHouse wants several cores and gigabytes.
-  cores    = 4
-  memory   = 8192
-  disk     = 60
+  cores  = 4
+  memory = 8192
+  disk   = 60
 }
 
 module "dns" {
@@ -22,6 +22,10 @@ terraform {
     }
     random = {
       source = "hashicorp/random"
+    }
+    signoz = {
+      source  = "SigNoz/signoz"
+      version = "0.1.7"
     }
   }
 }

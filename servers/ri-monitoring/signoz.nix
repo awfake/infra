@@ -19,12 +19,15 @@ let
   collector = "docker.io/signoz/signoz-otel-collector:v0.144.20";
 
   # The histogramQuantile function of ClickHouse, which SigNoz's queries use.
-  userScripts = pkgs.runCommand "signoz-user-scripts" {
-    src = pkgs.fetchurl {
-      url = "https://github.com/SigNoz/signoz/releases/download/histogram-quantile%2Fv0.0.1/histogram-quantile_linux_amd64.tar.gz";
-      hash = "sha256-M5lwc+ttgre+Tyf5/I7J4oo5Xg8gZ01dVLsvoop1SI0=";
-    };
-  } "mkdir $out && tar -xzf $src -O histogram-quantile >$out/histogramQuantile && chmod +x $out/histogramQuantile";
+  userScripts =
+    pkgs.runCommand "signoz-user-scripts"
+      {
+        src = pkgs.fetchurl {
+          url = "https://github.com/SigNoz/signoz/releases/download/histogram-quantile%2Fv0.0.1/histogram-quantile_linux_amd64.tar.gz";
+          hash = "sha256-M5lwc+ttgre+Tyf5/I7J4oo5Xg8gZ01dVLsvoop1SI0=";
+        };
+      }
+      "mkdir $out && tar -xzf $src -O histogram-quantile >$out/histogramQuantile && chmod +x $out/histogramQuantile";
 
   clickhouseConfig = yaml.generate "signoz.yaml" {
     listen_host = "127.0.0.1";
@@ -174,7 +177,8 @@ let
         ]
         # The apps and NetBird, as VictoriaMetrics reads them.
         ++ lib.filter (
-          j: lib.elem j.job_name [
+          j:
+          lib.elem j.job_name [
             "app"
             "netbird"
           ]
@@ -230,7 +234,12 @@ let
         aggregation_temporality = "AGGREGATION_TEMPORALITY_DELTA";
         enable_exp_histogram = true;
       };
-      signozlogsnormalizer = { };
+      # Not the severity: it would take the raw level of the message (Information, "info", ...) over the
+      # one Vector sends, which templates/nixos/vector-signoz.vrl makes the same for all.
+      signozlogsnormalizer = {
+        severity_text.enabled = false;
+        severity_number.enabled = false;
+      };
       signozspanmapper.groups = [ ];
       # Also drops what Vector reads of the journal the first time, if it is older than SigNoz keeps.
       "filter/drop_stale" = {

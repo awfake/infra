@@ -3,12 +3,21 @@
   "spec": {
     "display": {
       "name": "Logs",
-      "description": "Click a log line for all of its fields."
+      "description": "The app's own text. Click a log line for the whole line and all of its fields."
     },
     "plugin": {
       "list_panel": {
         "kind": "signoz/ListPanel",
-        "spec": {}
+        "spec": {
+          "select_fields": [
+            {
+              "name": "message",
+              "field_context": "attribute",
+              "field_data_type": "string",
+              "signal": "logs"
+            }
+          ]
+        }
       }
     },
     "queries": [

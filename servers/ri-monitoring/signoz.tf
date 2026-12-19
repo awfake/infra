@@ -1,12 +1,3 @@
-terraform {
-  required_providers {
-    signoz = {
-      source  = "SigNoz/signoz"
-      version = "0.1.7"
-    }
-  }
-}
-
 provider "signoz" {
   endpoint = "http://signoz.awfake.internal"
   # SigNoz takes every request as its root user's (signoz.nix), but the provider wants a token.
