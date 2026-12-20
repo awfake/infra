@@ -38,6 +38,12 @@ variable "disk" {
   type        = number
 }
 
+variable "cpu_type" {
+  description = "What the guest sees of the host's CPU. Changing it restarts the VM."
+  type        = string
+  default     = "x86-64-v2-AES"
+}
+
 locals {
   # Hardware settings must match the template: the provider does not inherit them on later
   # plans and would "fix" the VM back to its own defaults.
@@ -92,7 +98,7 @@ resource "proxmox_virtual_environment_vm" "this" {
 
   cpu {
     cores = var.cores
-    type  = "x86-64-v2-AES"
+    type  = var.cpu_type
   }
 
   # The balloon device lets the guest report its real memory use to Proxmox. floating is the

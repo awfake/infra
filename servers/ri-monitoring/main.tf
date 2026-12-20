@@ -5,7 +5,9 @@ module "vm" {
   # Most of it for Sentry (sentry.nix), which wants 7 GB even with only errors.
   cores  = 4
   memory = 12288
-  disk   = 60
+  # Sentry's ClickHouse needs AVX2.
+  cpu_type = "x86-64-v3"
+  disk     = 60
 }
 
 module "dns" {
@@ -23,7 +25,7 @@ terraform {
     random = {
       source = "hashicorp/random"
     }
-    # Only for signoz-removed.tf.
+	# Only for signoz-removed.tf.
     signoz = {
       source  = "SigNoz/signoz"
       version = "0.1.7"

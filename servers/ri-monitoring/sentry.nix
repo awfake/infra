@@ -71,9 +71,8 @@ in
       fi
 
       if [ "$(cat .installed 2>/dev/null)" != ${version} ]; then
-        # The install wants AVX2, which the VMs' CPU type lacks, but ClickHouse only needs SSE 4.2.
         bash install.sh --skip-user-creation --no-report-self-hosted-issues --skip-commit-check \
-          --skip-sse42-requirements --apply-automatic-config-updates
+          --apply-automatic-config-updates
         echo ${version} >.installed
       fi
       docker compose --env-file .env.custom up --detach
