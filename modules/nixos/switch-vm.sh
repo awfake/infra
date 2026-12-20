@@ -23,23 +23,27 @@ needs_reboot() {
   [[ $booted != "$new" ]]
 }
 
-# Switches back unless switch.sh confirms over a new SSH connection: a system that breaks the
-# network or sshd would otherwise lock CI out until someone opens the console.
+# Switches back to <old> after <delay> unless switch.sh confirms over a new SSH connection: a system
+# that breaks the network or sshd would otherwise lock CI out until someone opens the console.
 arm_rollback() {
-  local old
-  old=$(readlink /run/current-system)
+  local old=$1 delay=$2
 
-  # Left over from a run that failed before it could confirm.
+  # From a run that failed before it could confirm, or the one of the switch below.
   systemctl stop switch-rollback.timer 2>/dev/null || true
 
   # --collect: a failed rollback must not block the name for the next run.
-  systemd-run --unit=switch-rollback --collect --on-active=5min \
+  systemd-run --unit=switch-rollback --collect --on-active="$delay" \
     /bin/sh -c "$old/sw/bin/nix-env -p $profile --set $old && $old/bin/switch-to-configuration switch"
 }
 
 switch_now() {
-  arm_rollback
+  local old
+  old=$(readlink /run/current-system)
+
+  # The switch waits for the services it starts, and some take long.
+  arm_rollback "$old" 2h
   "$system/bin/switch-to-configuration" switch
+  arm_rollback "$old" 5min
   grub_env set saved_entry=0
 }
 
