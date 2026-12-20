@@ -1,0 +1,34 @@
+{
+  "type": "line",
+  "title": "CPU usage",
+  "description": "In cores.",
+  "config": {
+    "show_legends": true,
+    "decimals": 2,
+    "y_axis_min": 0
+  },
+  "queryType": "promql",
+  "queries": [
+    {
+      "query": "rate(process_cpu_seconds_total{job=\"netbird\"}[$__rate_interval])",
+      "vrlFunctionQuery": "",
+      "customQuery": true,
+      "fields": {
+        "stream": "process_cpu_seconds_total",
+        "stream_type": "metrics",
+        "x": [],
+        "y": [],
+        "z": [],
+        "breakdown": [],
+        "filter": {
+          "filterType": "group",
+          "logicalOperator": "AND",
+          "conditions": []
+        }
+      },
+      "config": {
+        "promql_legend": "CPU"
+      }
+    }
+  ]
+}

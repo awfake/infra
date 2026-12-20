@@ -1,0 +1,33 @@
+{
+  "type": "metric",
+  "title": "Connected peers",
+  "description": "Peers with an open connection to the management server.",
+  "config": {
+    "show_legends": true,
+    "decimals": 2
+  },
+  "queryType": "promql",
+  "queries": [
+    {
+      "query": "sum(management_grpc_connected_streams_ratio{job=\"netbird\"})",
+      "vrlFunctionQuery": "",
+      "customQuery": true,
+      "fields": {
+        "stream": "management_grpc_connected_streams_ratio",
+        "stream_type": "metrics",
+        "x": [],
+        "y": [],
+        "z": [],
+        "breakdown": [],
+        "filter": {
+          "filterType": "group",
+          "logicalOperator": "AND",
+          "conditions": []
+        }
+      },
+      "config": {
+        "promql_legend": "Peers"
+      }
+    }
+  ]
+}

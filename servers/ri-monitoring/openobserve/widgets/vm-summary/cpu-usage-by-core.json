@@ -1,0 +1,57 @@
+{
+  "type": "line",
+  "title": "CPU usage by core",
+  "description": "",
+  "config": {
+    "show_legends": true,
+    "decimals": 2,
+    "unit": "percent-1",
+    "y_axis_min": 0,
+    "y_axis_max": 1
+  },
+  "queryType": "promql",
+  "queries": [
+    {
+      "query": "1 - avg(rate(node_cpu_seconds_total{vm=\"${vm}\", mode=\"idle\"}[$__rate_interval]))",
+      "vrlFunctionQuery": "",
+      "customQuery": true,
+      "fields": {
+        "stream": "node_cpu_seconds_total",
+        "stream_type": "metrics",
+        "x": [],
+        "y": [],
+        "z": [],
+        "breakdown": [],
+        "filter": {
+          "filterType": "group",
+          "logicalOperator": "AND",
+          "conditions": []
+        }
+      },
+      "config": {
+        "promql_legend": "All cores"
+      }
+    },
+    {
+      "query": "1 - rate(node_cpu_seconds_total{vm=\"${vm}\", mode=\"idle\"}[$__rate_interval]) and on (vm) count by (vm) (node_cpu_seconds_total{vm=\"${vm}\", mode=\"idle\"}) > 1",
+      "vrlFunctionQuery": "",
+      "customQuery": true,
+      "fields": {
+        "stream": "node_cpu_seconds_total",
+        "stream_type": "metrics",
+        "x": [],
+        "y": [],
+        "z": [],
+        "breakdown": [],
+        "filter": {
+          "filterType": "group",
+          "logicalOperator": "AND",
+          "conditions": []
+        }
+      },
+      "config": {
+        "promql_legend": "Core {cpu}"
+      }
+    }
+  ]
+}

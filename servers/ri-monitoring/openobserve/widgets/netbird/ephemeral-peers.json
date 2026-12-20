@@ -1,0 +1,76 @@
+{
+  "type": "line",
+  "title": "Ephemeral peers",
+  "description": "Ephemeral peers that wait to be deleted, and the cleanups.",
+  "config": {
+    "show_legends": true,
+    "decimals": 2,
+    "y_axis_min": 0
+  },
+  "queryType": "promql",
+  "queries": [
+    {
+      "query": "sum(management_ephemeral_peers_pending{job=\"netbird\"})",
+      "vrlFunctionQuery": "",
+      "customQuery": true,
+      "fields": {
+        "stream": "management_ephemeral_peers_pending",
+        "stream_type": "metrics",
+        "x": [],
+        "y": [],
+        "z": [],
+        "breakdown": [],
+        "filter": {
+          "filterType": "group",
+          "logicalOperator": "AND",
+          "conditions": []
+        }
+      },
+      "config": {
+        "promql_legend": "Waiting"
+      }
+    },
+    {
+      "query": "sum(increase(management_ephemeral_peers_cleaned_counter_total{job=\"netbird\"}[$__rate_interval]))",
+      "vrlFunctionQuery": "",
+      "customQuery": true,
+      "fields": {
+        "stream": "management_ephemeral_peers_cleaned_counter_total",
+        "stream_type": "metrics",
+        "x": [],
+        "y": [],
+        "z": [],
+        "breakdown": [],
+        "filter": {
+          "filterType": "group",
+          "logicalOperator": "AND",
+          "conditions": []
+        }
+      },
+      "config": {
+        "promql_legend": "Deleted"
+      }
+    },
+    {
+      "query": "sum(increase(management_ephemeral_cleanup_errors_counter_total{job=\"netbird\"}[$__rate_interval]))",
+      "vrlFunctionQuery": "",
+      "customQuery": true,
+      "fields": {
+        "stream": "management_ephemeral_cleanup_errors_counter_total",
+        "stream_type": "metrics",
+        "x": [],
+        "y": [],
+        "z": [],
+        "breakdown": [],
+        "filter": {
+          "filterType": "group",
+          "logicalOperator": "AND",
+          "conditions": []
+        }
+      },
+      "config": {
+        "promql_legend": "Cleanup errors"
+      }
+    }
+  ]
+}

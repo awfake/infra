@@ -1,0 +1,35 @@
+{
+  "type": "logs",
+  "title": "Logs",
+  "description": "The logs of the selected time.",
+  "config": {
+    "show_legends": false,
+    "logs_message_field": "message",
+    "logs_level_field": "level",
+    "logs_order": "newest"
+  },
+  "queryType": "sql",
+  "queries": [
+    {
+      "query": "SELECT * FROM \"default\" WHERE host = '${vm}' ORDER BY _timestamp DESC",
+      "vrlFunctionQuery": "",
+      "customQuery": true,
+      "fields": {
+        "stream": "default",
+        "stream_type": "logs",
+        "x": [],
+        "y": [],
+        "z": [],
+        "breakdown": [],
+        "filter": {
+          "filterType": "group",
+          "logicalOperator": "AND",
+          "conditions": []
+        }
+      },
+      "config": {
+        "promql_legend": ""
+      }
+    }
+  ]
+}

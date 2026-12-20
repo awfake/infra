@@ -1,0 +1,36 @@
+{
+  "type": "line",
+  "title": "Memory usage",
+  "description": "",
+  "config": {
+    "show_legends": true,
+    "decimals": 2,
+    "unit": "percent-1",
+    "y_axis_min": 0,
+    "y_axis_max": 1
+  },
+  "queryType": "promql",
+  "queries": [
+    {
+      "query": "1 - node_memory_memavailable_bytes{vm=\"${vm}\"} / node_memory_memtotal_bytes{vm=\"${vm}\"}",
+      "vrlFunctionQuery": "",
+      "customQuery": true,
+      "fields": {
+        "stream": "node_memory_memavailable_bytes",
+        "stream_type": "metrics",
+        "x": [],
+        "y": [],
+        "z": [],
+        "breakdown": [],
+        "filter": {
+          "filterType": "group",
+          "logicalOperator": "AND",
+          "conditions": []
+        }
+      },
+      "config": {
+        "promql_legend": "Used %"
+      }
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "type": "line",
+  "title": "Open files",
+  "description": "",
+  "config": {
+    "show_legends": true,
+    "decimals": 2,
+    "unit": "percent-1",
+    "y_axis_min": 0
+  },
+  "queryType": "promql",
+  "queries": [
+    {
+      "query": "topk(5, max by (groupname) (namedprocess_namegroup_worst_fd_ratio{vm=\"${vm}\"}))",
+      "vrlFunctionQuery": "",
+      "customQuery": true,
+      "fields": {
+        "stream": "namedprocess_namegroup_worst_fd_ratio",
+        "stream_type": "metrics",
+        "x": [],
+        "y": [],
+        "z": [],
+        "breakdown": [],
+        "filter": {
+          "filterType": "group",
+          "logicalOperator": "AND",
+          "conditions": []
+        }
+      },
+      "config": {
+        "promql_legend": "{groupname} (of limit)"
+      }
+    }
+  ]
+}

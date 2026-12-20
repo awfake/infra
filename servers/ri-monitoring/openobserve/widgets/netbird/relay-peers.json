@@ -1,0 +1,76 @@
+{
+  "type": "line",
+  "title": "Relay peers",
+  "description": "Idle: no traffic for 30 seconds.",
+  "config": {
+    "show_legends": true,
+    "decimals": 2,
+    "y_axis_min": 0
+  },
+  "queryType": "promql",
+  "queries": [
+    {
+      "query": "sum by (transport) (relay_peers{job=\"netbird\"})",
+      "vrlFunctionQuery": "",
+      "customQuery": true,
+      "fields": {
+        "stream": "relay_peers",
+        "stream_type": "metrics",
+        "x": [],
+        "y": [],
+        "z": [],
+        "breakdown": [],
+        "filter": {
+          "filterType": "group",
+          "logicalOperator": "AND",
+          "conditions": []
+        }
+      },
+      "config": {
+        "promql_legend": "{transport}"
+      }
+    },
+    {
+      "query": "sum(relay_peers_active{job=\"netbird\"})",
+      "vrlFunctionQuery": "",
+      "customQuery": true,
+      "fields": {
+        "stream": "relay_peers_active",
+        "stream_type": "metrics",
+        "x": [],
+        "y": [],
+        "z": [],
+        "breakdown": [],
+        "filter": {
+          "filterType": "group",
+          "logicalOperator": "AND",
+          "conditions": []
+        }
+      },
+      "config": {
+        "promql_legend": "Active"
+      }
+    },
+    {
+      "query": "sum(relay_peers_idle{job=\"netbird\"})",
+      "vrlFunctionQuery": "",
+      "customQuery": true,
+      "fields": {
+        "stream": "relay_peers_idle",
+        "stream_type": "metrics",
+        "x": [],
+        "y": [],
+        "z": [],
+        "breakdown": [],
+        "filter": {
+          "filterType": "group",
+          "logicalOperator": "AND",
+          "conditions": []
+        }
+      },
+      "config": {
+        "promql_legend": "Idle"
+      }
+    }
+  ]
+}

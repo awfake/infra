@@ -1,0 +1,56 @@
+{
+  "type": "line",
+  "title": "Web traffic",
+  "description": "What users send and receive, through the reverse proxy.",
+  "config": {
+    "show_legends": true,
+    "decimals": 2,
+    "unit": "bits-per-sec",
+    "y_axis_min": 0
+  },
+  "queryType": "promql",
+  "queries": [
+    {
+      "query": "sum(rate(caddy_http_request_size_bytes_sum{vm=\"${vm}\", handler=\"subroute\", host=\"${domain}\"}[$__rate_interval])) * 8",
+      "vrlFunctionQuery": "",
+      "customQuery": true,
+      "fields": {
+        "stream": "caddy_http_request_size_bytes_sum",
+        "stream_type": "metrics",
+        "x": [],
+        "y": [],
+        "z": [],
+        "breakdown": [],
+        "filter": {
+          "filterType": "group",
+          "logicalOperator": "AND",
+          "conditions": []
+        }
+      },
+      "config": {
+        "promql_legend": "In"
+      }
+    },
+    {
+      "query": "sum(rate(caddy_http_response_size_bytes_sum{vm=\"${vm}\", handler=\"subroute\", host=\"${domain}\"}[$__rate_interval])) * 8",
+      "vrlFunctionQuery": "",
+      "customQuery": true,
+      "fields": {
+        "stream": "caddy_http_response_size_bytes_sum",
+        "stream_type": "metrics",
+        "x": [],
+        "y": [],
+        "z": [],
+        "breakdown": [],
+        "filter": {
+          "filterType": "group",
+          "logicalOperator": "AND",
+          "conditions": []
+        }
+      },
+      "config": {
+        "promql_legend": "Out"
+      }
+    }
+  ]
+}

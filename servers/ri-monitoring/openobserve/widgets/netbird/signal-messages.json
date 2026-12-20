@@ -1,0 +1,182 @@
+{
+  "type": "line",
+  "title": "Signal messages",
+  "description": "Messages that peers send to each other to connect.",
+  "config": {
+    "show_legends": true,
+    "decimals": 2,
+    "unit": "ops-per-sec",
+    "y_axis_min": 0
+  },
+  "queryType": "promql",
+  "queries": [
+    {
+      "query": "sum(rate(signal_messages_received_total{job=\"netbird\"}[$__rate_interval]))",
+      "vrlFunctionQuery": "",
+      "customQuery": true,
+      "fields": {
+        "stream": "signal_messages_received_total",
+        "stream_type": "metrics",
+        "x": [],
+        "y": [],
+        "z": [],
+        "breakdown": [],
+        "filter": {
+          "filterType": "group",
+          "logicalOperator": "AND",
+          "conditions": []
+        }
+      },
+      "config": {
+        "promql_legend": "Received"
+      }
+    },
+    {
+      "query": "sum(rate(signal_messages_forwarded_total{job=\"netbird\"}[$__rate_interval]))",
+      "vrlFunctionQuery": "",
+      "customQuery": true,
+      "fields": {
+        "stream": "signal_messages_forwarded_total",
+        "stream_type": "metrics",
+        "x": [],
+        "y": [],
+        "z": [],
+        "breakdown": [],
+        "filter": {
+          "filterType": "group",
+          "logicalOperator": "AND",
+          "conditions": []
+        }
+      },
+      "config": {
+        "promql_legend": "Forwarded"
+      }
+    },
+    {
+      "query": "sum(rate(signal_probe_messages_total{job=\"netbird\"}[$__rate_interval]))",
+      "vrlFunctionQuery": "",
+      "customQuery": true,
+      "fields": {
+        "stream": "signal_probe_messages_total",
+        "stream_type": "metrics",
+        "x": [],
+        "y": [],
+        "z": [],
+        "breakdown": [],
+        "filter": {
+          "filterType": "group",
+          "logicalOperator": "AND",
+          "conditions": []
+        }
+      },
+      "config": {
+        "promql_legend": "Probes"
+      }
+    },
+    {
+      "query": "sum(rate(signal_message_forward_failures_total{job=\"netbird\"}[$__rate_interval]))",
+      "vrlFunctionQuery": "",
+      "customQuery": true,
+      "fields": {
+        "stream": "signal_message_forward_failures_total",
+        "stream_type": "metrics",
+        "x": [],
+        "y": [],
+        "z": [],
+        "breakdown": [],
+        "filter": {
+          "filterType": "group",
+          "logicalOperator": "AND",
+          "conditions": []
+        }
+      },
+      "config": {
+        "promql_legend": "Forward failures"
+      }
+    },
+    {
+      "query": "sum(rate(signal_send_failures_total{job=\"netbird\"}[$__rate_interval]))",
+      "vrlFunctionQuery": "",
+      "customQuery": true,
+      "fields": {
+        "stream": "signal_send_failures_total",
+        "stream_type": "metrics",
+        "x": [],
+        "y": [],
+        "z": [],
+        "breakdown": [],
+        "filter": {
+          "filterType": "group",
+          "logicalOperator": "AND",
+          "conditions": []
+        }
+      },
+      "config": {
+        "promql_legend": "Send failures"
+      }
+    },
+    {
+      "query": "sum(rate(signal_registrations_total{job=\"netbird\"}[$__rate_interval]))",
+      "vrlFunctionQuery": "",
+      "customQuery": true,
+      "fields": {
+        "stream": "signal_registrations_total",
+        "stream_type": "metrics",
+        "x": [],
+        "y": [],
+        "z": [],
+        "breakdown": [],
+        "filter": {
+          "filterType": "group",
+          "logicalOperator": "AND",
+          "conditions": []
+        }
+      },
+      "config": {
+        "promql_legend": "Registrations"
+      }
+    },
+    {
+      "query": "sum(rate(signal_deregistrations_total{job=\"netbird\"}[$__rate_interval]))",
+      "vrlFunctionQuery": "",
+      "customQuery": true,
+      "fields": {
+        "stream": "signal_deregistrations_total",
+        "stream_type": "metrics",
+        "x": [],
+        "y": [],
+        "z": [],
+        "breakdown": [],
+        "filter": {
+          "filterType": "group",
+          "logicalOperator": "AND",
+          "conditions": []
+        }
+      },
+      "config": {
+        "promql_legend": "Deregistrations"
+      }
+    },
+    {
+      "query": "sum(rate(signal_registration_failures_total{job=\"netbird\"}[$__rate_interval]))",
+      "vrlFunctionQuery": "",
+      "customQuery": true,
+      "fields": {
+        "stream": "signal_registration_failures_total",
+        "stream_type": "metrics",
+        "x": [],
+        "y": [],
+        "z": [],
+        "breakdown": [],
+        "filter": {
+          "filterType": "group",
+          "logicalOperator": "AND",
+          "conditions": []
+        }
+      },
+      "config": {
+        "promql_legend": "Registration failures"
+      }
+    }
+  ]
+}

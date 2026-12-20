@@ -1,0 +1,35 @@
+{
+  "type": "line",
+  "title": "API requests",
+  "description": "Requests of the dashboard and of the API, by response code.",
+  "config": {
+    "show_legends": true,
+    "decimals": 2,
+    "unit": "req-per-sec",
+    "y_axis_min": 0
+  },
+  "queryType": "promql",
+  "queries": [
+    {
+      "query": "sum by (code) (rate(management_http_response_counter_code_total{job=\"netbird\"}[$__rate_interval]))",
+      "vrlFunctionQuery": "",
+      "customQuery": true,
+      "fields": {
+        "stream": "management_http_response_counter_code_total",
+        "stream_type": "metrics",
+        "x": [],
+        "y": [],
+        "z": [],
+        "breakdown": [],
+        "filter": {
+          "filterType": "group",
+          "logicalOperator": "AND",
+          "conditions": []
+        }
+      },
+      "config": {
+        "promql_legend": "{code}"
+      }
+    }
+  ]
+}

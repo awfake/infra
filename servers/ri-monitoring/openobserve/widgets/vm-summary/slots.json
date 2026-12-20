@@ -1,0 +1,50 @@
+{
+  "type": "table",
+  "title": "Slots",
+  "description": "",
+  "config": {
+    "show_legends": false,
+    "promql_table_mode": "all",
+    "table_aggregations": [
+      "last"
+    ],
+    "mappings": [
+      {
+        "type": "value",
+        "value": "0",
+        "text": "● Down",
+        "color": "#F1575F"
+      },
+      {
+        "type": "value",
+        "value": "1",
+        "text": "● Up",
+        "color": "#25E192"
+      }
+    ]
+  },
+  "queryType": "promql",
+  "queries": [
+    {
+      "query": "max by (slot) (probe_success{job=\"app\", vm=\"${vm}\", slot!=\"\"} or up{job=\"app\", vm=\"${vm}\", slot!=\"\"} == 0)",
+      "vrlFunctionQuery": "",
+      "customQuery": true,
+      "fields": {
+        "stream": "probe_success",
+        "stream_type": "metrics",
+        "x": [],
+        "y": [],
+        "z": [],
+        "breakdown": [],
+        "filter": {
+          "filterType": "group",
+          "logicalOperator": "AND",
+          "conditions": []
+        }
+      },
+      "config": {
+        "promql_legend": ""
+      }
+    }
+  ]
+}

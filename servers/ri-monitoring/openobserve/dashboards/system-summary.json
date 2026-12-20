@@ -1,0 +1,53 @@
+{
+  "title": "System Summary",
+  "variables": [],
+  "tabs": [
+    {
+      "name": "Default",
+      "panels": [
+        {
+          "widget": "system-summary/vms",
+          "x": 0,
+          "y": 0,
+          "w": 24,
+          "h": 7
+        },
+        {
+          "widget": "system-summary/apps",
+          "x": 24,
+          "y": 0,
+          "w": 24,
+          "h": 7
+        },
+        {
+          "widget": "system-summary/vm-history",
+          "x": 0,
+          "y": 7,
+          "w": 24,
+          "h": 10
+        },
+        {
+          "widget": "system-summary/app-history",
+          "x": 24,
+          "y": 7,
+          "w": 24,
+          "h": 10
+        },
+        {
+          "widget": "system-summary/cpu-usage",
+          "x": 0,
+          "y": 17,
+          "w": 24,
+          "h": 10
+        },
+        {
+          "widget": "system-summary/memory-usage",
+          "x": 24,
+          "y": 17,
+          "w": 24,
+          "h": 10
+        }
+      ]
+    }
+  ]
+}

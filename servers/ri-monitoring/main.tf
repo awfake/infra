@@ -27,6 +27,10 @@ terraform {
       source  = "SigNoz/signoz"
       version = "0.1.7"
     }
+    openobserve = {
+      source  = "openobserve/openobserve"
+      version = "1.11.1"
+    }
   }
 }
 

@@ -1,0 +1,56 @@
+{
+  "type": "line",
+  "title": "Peer response time (p95)",
+  "description": "",
+  "config": {
+    "show_legends": true,
+    "decimals": 2,
+    "unit": "milliseconds",
+    "y_axis_min": 0
+  },
+  "queryType": "promql",
+  "queries": [
+    {
+      "query": "histogram_quantile(0.95, sum by (le) (rate(management_grpc_login_request_duration_ms_milliseconds_bucket{job=\"netbird\"}[$__rate_interval])))",
+      "vrlFunctionQuery": "",
+      "customQuery": true,
+      "fields": {
+        "stream": "management_grpc_login_request_duration_ms_milliseconds_bucket",
+        "stream_type": "metrics",
+        "x": [],
+        "y": [],
+        "z": [],
+        "breakdown": [],
+        "filter": {
+          "filterType": "group",
+          "logicalOperator": "AND",
+          "conditions": []
+        }
+      },
+      "config": {
+        "promql_legend": "Login"
+      }
+    },
+    {
+      "query": "histogram_quantile(0.95, sum by (le) (rate(management_grpc_sync_request_duration_ms_milliseconds_bucket{job=\"netbird\"}[$__rate_interval])))",
+      "vrlFunctionQuery": "",
+      "customQuery": true,
+      "fields": {
+        "stream": "management_grpc_sync_request_duration_ms_milliseconds_bucket",
+        "stream_type": "metrics",
+        "x": [],
+        "y": [],
+        "z": [],
+        "breakdown": [],
+        "filter": {
+          "filterType": "group",
+          "logicalOperator": "AND",
+          "conditions": []
+        }
+      },
+      "config": {
+        "promql_legend": "Sync"
+      }
+    }
+  ]
+}
