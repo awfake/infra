@@ -44,7 +44,7 @@ in
   imports = [
     ../../templates/nixos-onprem/configuration.nix
     ../../templates/nixos/reverse-proxy.nix
-    ./sentry.nix
+    ./glitchtip.nix
   ];
 
   services.victoriametrics = {

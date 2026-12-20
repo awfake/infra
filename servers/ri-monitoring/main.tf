@@ -2,18 +2,15 @@ module "vm" {
   source   = "../../modules/onprem-vm"
   name     = "ri-monitoring"
   template = "nixos-onprem"
-  # Most of it for Sentry (sentry.nix), which wants 7 GB even with only errors.
-  cores  = 4
-  memory = 12288
-  # Sentry's ClickHouse needs AVX2.
-  cpu_type = "x86-64-v3"
+  cores    = 2
+  memory   = 4096
   disk     = 60
 }
 
 module "dns" {
   source  = "../../modules/netbird-dns"
   host    = module.vm.connection.netbird_ip
-  domains = ["grafana.awfake.internal", "metrics.awfake.internal", "sentry.awfake.internal"]
+  domains = ["grafana.awfake.internal", "metrics.awfake.internal", "glitchtip.awfake.internal"]
 }
 
 terraform {
@@ -24,11 +21,6 @@ terraform {
     }
     random = {
       source = "hashicorp/random"
-    }
-	# Only for signoz-removed.tf.
-    signoz = {
-      source  = "SigNoz/signoz"
-      version = "0.1.7"
     }
   }
 }
@@ -56,39 +48,6 @@ resource "terraform_data" "grafana_admin" {
         umask 077 && mkdir -p /var/lib/grafana-admin
         cat >/var/lib/grafana-admin/password
         systemctl restart grafana.service'
-    EOT
-  }
-}
-
-# Sentry's admin (sentry.nix), the only one that can log in until it invites others. The state is
-# encrypted, so the VM keeps the password too: `ssh root@<VM> cat /var/lib/sentry-admin/password`.
-resource "random_password" "sentry_admin" {
-  length  = 32
-  special = false
-}
-
-resource "terraform_data" "sentry_admin" {
-  triggers_replace = [sha256(random_password.sentry_admin.result), module.vm.connection.id]
-
-  provisioner "local-exec" {
-    environment = {
-      HOST     = nonsensitive(module.vm.connection.host)
-      HOST_KEY = nonsensitive(module.vm.connection.host_key)
-      PASSWORD = random_password.sentry_admin.result
-    }
-    # The first start of Sentry installs it, which takes many minutes.
-    command = <<-EOT
-      known_hosts=$(mktemp) && trap 'rm -f "$known_hosts"' EXIT
-      echo "$HOST $HOST_KEY" >"$known_hosts"
-      printf '%s' "$PASSWORD" | ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$known_hosts" -o LogLevel=ERROR "root@$HOST" '
-        set -e
-        read -r password || true
-        umask 077 && mkdir -p /var/lib/sentry-admin
-        printf "%s" "$password" >/var/lib/sentry-admin/password
-        systemctl start sentry.service
-        cd /var/lib/sentry
-        docker compose --env-file .env.custom run --rm -T web createuser --superuser --no-input --force-update \
-          --email admin@sentry.awfake.internal --password "$password"'
     EOT
   }
 }

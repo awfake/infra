@@ -41,7 +41,7 @@ switch_now() {
   old=$(readlink /run/current-system)
 
   # The switch waits for the services it starts, and some take long.
-  arm_rollback "$old" 2h
+  arm_rollback "$old" 5min
   "$system/bin/switch-to-configuration" switch
   arm_rollback "$old" 5min
   grub_env set saved_entry=0
