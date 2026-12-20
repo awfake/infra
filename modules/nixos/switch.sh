@@ -75,9 +75,8 @@ vm bash -s -- "$SYSTEM" <"$(dirname "$0")/switch-vm.sh" || rc=$?
 
 case $rc in
   "$SWITCHED")
-    retry_on_vm 12 true || fail "no SSH after the switch; the VM switches back to the previous system in 5 minutes"
-    vm systemctl stop switch-rollback.timer ||
-      fail "the rollback timer is gone, so it may have switched the VM back to the previous system already"
+    retry_on_vm 12 systemctl stop switch-rollback.timer ||
+      fail "no SSH after the switch; the VM switches back to the previous system in 5 minutes"
     ;;
   "$REBOOTING") check_reboot ;;
   *) exit "$rc" ;;
