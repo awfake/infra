@@ -15,7 +15,7 @@
       },
       "expr": "_stream:{host=\"${vm}\"}",
       "queryType": "instant",
-      "maxLines": 1000
+      "maxLines": 100
     }
   ],
   "options": {

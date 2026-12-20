@@ -15,7 +15,7 @@
       },
       "expr": "_stream:{host=\"${vm}\"} COM_DOCKER_COMPOSE_PROJECT:=\"${slot}\"",
       "queryType": "instant",
-      "maxLines": 1000
+      "maxLines": 100
     }
   ],
   "options": {
