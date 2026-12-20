@@ -11,7 +11,7 @@ module "vm" {
 module "dns" {
   source  = "../../modules/netbird-dns"
   host    = module.vm.connection.netbird_ip
-  domains = ["grafana.awfake.internal", "metrics.awfake.internal", "signoz.awfake.internal", "signoz-ingest.awfake.internal"]
+  domains = ["grafana.awfake.internal", "metrics.awfake.internal", "signoz.awfake.internal", "signoz-ingest.awfake.internal", "openobserve.awfake.internal", "openobserve-ingest.awfake.internal"]
 }
 
 terraform {
@@ -53,6 +53,31 @@ resource "terraform_data" "grafana_admin" {
         umask 077 && mkdir -p /var/lib/grafana-admin
         cat >/var/lib/grafana-admin/password
         systemctl restart grafana.service'
+    EOT
+  }
+}
+
+resource "terraform_data" "openobserve_admin" {
+  triggers_replace = [sha256("aB1!"), module.vm.connection.id]
+
+  provisioner "local-exec" {
+    environment = {
+      HOST     = nonsensitive(module.vm.connection.host)
+      HOST_KEY = nonsensitive(module.vm.connection.host_key)
+      # For OpenObserve, and for Caddy, which adds the header to what the VMs send.
+      ENV = <<-EOT
+        ZO_ROOT_USER_PASSWORD=${"aB1!"}
+        OPENOBSERVE_AUTH=${base64encode("admin@openobserve.local:${"aB1!"}")}
+      EOT
+    }
+    command = <<-EOT
+      known_hosts=$(mktemp) && trap 'rm -f "$known_hosts"' EXIT
+      echo "$HOST $HOST_KEY" >"$known_hosts"
+      printf '%s' "$ENV" | ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$known_hosts" -o LogLevel=ERROR "root@$HOST" '
+        set -e
+        umask 077 && mkdir -p /var/lib/openobserve-admin
+        cat >/var/lib/openobserve-admin/env
+        systemctl restart podman-openobserve.service caddy.service'
     EOT
   }
 }

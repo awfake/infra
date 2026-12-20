@@ -9,6 +9,7 @@
   imports = [
     "${modulesPath}/profiles/minimal.nix"
     ./signoz-logs.nix
+    ./openobserve.nix
   ];
 
   # --- Authentication
