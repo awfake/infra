@@ -1,7 +1,7 @@
 provider "openobserve" {
   endpoint = "http://openobserve.awfake.internal"
   username = "admin@openobserve.local"
-  password = "aB1!"
+  password = "aB1!aB1!"
   org_id   = "default"
 }
 

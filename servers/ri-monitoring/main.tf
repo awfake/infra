@@ -62,7 +62,7 @@ resource "terraform_data" "grafana_admin" {
 }
 
 resource "terraform_data" "openobserve_admin" {
-  triggers_replace = [sha256("aB1!"), module.vm.connection.id]
+  triggers_replace = [sha256("aB1!aB1!"), module.vm.connection.id]
 
   provisioner "local-exec" {
     environment = {
@@ -70,8 +70,8 @@ resource "terraform_data" "openobserve_admin" {
       HOST_KEY = nonsensitive(module.vm.connection.host_key)
       # For OpenObserve, and for Caddy, which adds the header to what the VMs send.
       ENV = <<-EOT
-        ZO_ROOT_USER_PASSWORD=${"aB1!"}
-        OPENOBSERVE_AUTH=${base64encode("admin@openobserve.local:${"aB1!"}")}
+        ZO_ROOT_USER_PASSWORD=${"aB1!aB1!"}
+        OPENOBSERVE_AUTH=${base64encode("admin@openobserve.local:${"aB1!aB1!"}")}
       EOT
     }
     command = <<-EOT
