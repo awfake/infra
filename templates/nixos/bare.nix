@@ -6,11 +6,7 @@
   ...
 }:
 {
-  imports = [
-    "${modulesPath}/profiles/minimal.nix"
-    ./signoz-logs.nix
-    ./openobserve.nix
-  ];
+  imports = [ "${modulesPath}/profiles/minimal.nix" ];
 
   # --- Authentication
   services.openssh.settings = {

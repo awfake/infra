@@ -2,16 +2,16 @@ module "vm" {
   source   = "../../modules/onprem-vm"
   name     = "ri-monitoring"
   template = "nixos-onprem"
-  # Most of it for SigNoz (signoz.nix): ClickHouse wants several cores and gigabytes.
+  # Most of it for Sentry (sentry.nix), which wants 7 GB even with only errors.
   cores  = 4
-  memory = 8192
+  memory = 12288
   disk   = 60
 }
 
 module "dns" {
   source  = "../../modules/netbird-dns"
   host    = module.vm.connection.netbird_ip
-  domains = ["grafana.awfake.internal", "metrics.awfake.internal", "signoz.awfake.internal", "signoz-ingest.awfake.internal", "openobserve.awfake.internal", "openobserve-ingest.awfake.internal"]
+  domains = ["grafana.awfake.internal", "metrics.awfake.internal", "sentry.awfake.internal"]
 }
 
 terraform {
@@ -22,14 +22,6 @@ terraform {
     }
     random = {
       source = "hashicorp/random"
-    }
-    signoz = {
-      source  = "SigNoz/signoz"
-      version = "0.1.7"
-    }
-    openobserve = {
-      source  = "openobserve/openobserve"
-      version = "1.11.1"
     }
   }
 }
@@ -61,27 +53,35 @@ resource "terraform_data" "grafana_admin" {
   }
 }
 
-resource "terraform_data" "openobserve_admin" {
-  triggers_replace = [sha256("aB1!aB1!"), module.vm.connection.id]
+# Sentry's admin (sentry.nix), the only one that can log in until it invites others. The state is
+# encrypted, so the VM keeps the password too: `ssh root@<VM> cat /var/lib/sentry-admin/password`.
+resource "random_password" "sentry_admin" {
+  length  = 32
+  special = false
+}
+
+resource "terraform_data" "sentry_admin" {
+  triggers_replace = [sha256(random_password.sentry_admin.result), module.vm.connection.id]
 
   provisioner "local-exec" {
     environment = {
       HOST     = nonsensitive(module.vm.connection.host)
       HOST_KEY = nonsensitive(module.vm.connection.host_key)
-      # For OpenObserve, and for Caddy, which adds the header to what the VMs send.
-      ENV = <<-EOT
-        ZO_ROOT_USER_PASSWORD=${"aB1!aB1!"}
-        OPENOBSERVE_AUTH=${base64encode("admin@openobserve.local:${"aB1!aB1!"}")}
-      EOT
+      PASSWORD = random_password.sentry_admin.result
     }
+    # The first start of Sentry installs it, which takes many minutes.
     command = <<-EOT
       known_hosts=$(mktemp) && trap 'rm -f "$known_hosts"' EXIT
       echo "$HOST $HOST_KEY" >"$known_hosts"
-      printf '%s' "$ENV" | ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$known_hosts" -o LogLevel=ERROR "root@$HOST" '
+      printf '%s' "$PASSWORD" | ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$known_hosts" -o LogLevel=ERROR "root@$HOST" '
         set -e
-        umask 077 && mkdir -p /var/lib/openobserve-admin
-        cat >/var/lib/openobserve-admin/env
-        systemctl restart podman-openobserve.service caddy.service'
+        read -r password || true
+        umask 077 && mkdir -p /var/lib/sentry-admin
+        printf "%s" "$password" >/var/lib/sentry-admin/password
+        systemctl start sentry.service
+        cd /var/lib/sentry
+        docker compose --env-file .env.custom run --rm -T web createuser --superuser --no-input --force-update \
+          --email admin@sentry.awfake.internal --password "$password"'
     EOT
   }
 }
