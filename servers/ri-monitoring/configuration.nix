@@ -118,6 +118,7 @@ in
     enable = true;
     listenAddress = "127.0.0.1";
     configFile = pkgs.writeText "blackbox.yml" "modules: { http: { prober: http } }";
+    extraFlags = [ "--log.format=json" ];
   };
 
   services.grafana = {

@@ -64,11 +64,20 @@ in
         toString (pkgs.lib.mapAttrsToList (k: v: "-e 's|^${k}=.*|${k}=${v}|'") env)
       } .env >.env.custom
 
-      if [ ! -e sentry/config.yml ]; then
-        cp sentry/config.example.yml sentry/config.yml
-        # For the links in Sentry, like the DSNs of the projects.
+      # Made here before the install does, to change them. Each change only once: they are kept.
+      for f in sentry/config.yml sentry/sentry.conf.py relay/config.yml symbolicator/config.yml; do
+        [ -e $f ] || cp ''${f%.*}.example.''${f##*.} $f
+      done
+      # For the links in Sentry, like the DSNs of the projects.
+      grep -q '^system.url-prefix' sentry/config.yml ||
         echo "system.url-prefix: 'http://sentry.awfake.internal'" >>sentry/config.yml
-      fi
+      # JSON logs from Sentry ("machine"), Relay, Symbolicator and ClickHouse.
+      grep -q '^SENTRY_LOGGING_FORMAT' sentry/sentry.conf.py ||
+        echo 'SENTRY_LOGGING_FORMAT = "machine"' >>sentry/sentry.conf.py
+      for f in relay/config.yml symbolicator/config.yml; do
+        grep -q '^  format: json' $f || sed -i 's/^logging:$/logging:\n  format: json/' $f
+      done
+      sed -i 's|<console>true</console>|&<formatting><type>json</type></formatting>|' clickhouse/config.xml
 
       if [ "$(cat .installed 2>/dev/null)" != ${version} ]; then
         bash install.sh --skip-user-creation --no-report-self-hosted-issues --skip-commit-check \
